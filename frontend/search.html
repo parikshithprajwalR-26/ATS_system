@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automated Resume Screening - Hybrid Semantic Vector Search</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=9.0">
+    <script src="js/theme.js"></script>
+    <script src="js/auth.js"></script>
+</head>
+<body>
+    <!-- Floating Navbar -->
+    <nav class="navbar navbar-floating my-3">
+        <div class="container-fluid d-flex justify-content-between align-items-center">
+            <a class="navbar-brand navbar-brand-gradient d-flex align-items-center" href="index.html">
+                <i class="fa-solid fa-brain me-2 text-primary-blue"></i>
+                <span>Automated Resume Screening</span>
+            </a>
+
+            <!-- Right Controls: Profile Badge, Theme Toggle, Menu Drawer Trigger -->
+            <div class="d-flex align-items-center gap-2">
+                <div class="user-profile-badge d-flex align-items-center" id="nav-user-badge">
+                    <div class="avatar-circle" id="nav-user-avatar">R</div>
+                    <span class="user-name-text d-none d-md-inline" id="nav-user-name">Recruiter</span>
+                    <span class="badge bg-primary text-white ms-1 d-none d-sm-inline" id="nav-user-role-badge">Recruiter</span>
+                </div>
+
+                <button id="theme-toggle-btn" class="theme-toggle-btn" title="Toggle Theme">
+                    <i class="fa-solid fa-moon text-primary-blue"></i>
+                </button>
+
+                <button class="menu-trigger-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#rightSidebarMenu" aria-controls="rightSidebarMenu" title="Open Navigation Menu">
+                    <i class="fa-solid fa-bars-staggered text-primary-blue"></i>
+                    <span class="d-none d-sm-inline">Menu</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        <div class="row mb-4">
+            <div class="col-12">
+                <h2 class="fw-bold mb-1">Hybrid Semantic <span class="text-primary-blue">Candidate Retrieval</span></h2>
+                <p class="text-secondary">Combines dense sentence embeddings in Qdrant with structured metadata filtering (Skills, Experience, Quality Score).</p>
+            </div>
+        </div>
+
+        <!-- Search Bar Card with Structured Filters (Gap 13 & 27) -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="glass-card p-4">
+                    <form id="search-form">
+                        <div class="input-group input-group-lg mb-3">
+                            <span class="input-group-text bg-light border-end-0 text-secondary"><i class="fa-solid fa-magnifying-glass"></i></span>
+                            <input type="text" id="search-query-input" class="form-control border-start-0" placeholder="e.g. Senior Backend Engineer experienced in Python, NLP and PostgreSQL microservices" required>
+                            <button class="btn-primary-gradient px-4" type="submit"><i class="fa-solid fa-bolt me-2"></i> Hybrid Search</button>
+                        </div>
+
+                        <!-- Structured Metadata Filters Row (Gap 13 & 27) -->
+                        <div class="row g-2 mb-3 align-items-center">
+                            <div class="col-md-4">
+                                <label class="small text-secondary fw-semibold">Must-Have Skills Filter (Comma Separated)</label>
+                                <input type="text" id="filter-skills-input" class="form-control form-control-sm" placeholder="e.g. Python, Docker">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small text-secondary fw-semibold">Min Experience (Years)</label>
+                                <input type="number" id="filter-exp-input" class="form-control form-control-sm" placeholder="e.g. 2" min="0" step="0.5">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small text-secondary fw-semibold">Min Resume Quality (%)</label>
+                                <input type="number" id="filter-quality-input" class="form-control form-control-sm" placeholder="e.g. 70" min="0" max="100">
+                            </div>
+                        </div>
+
+                        <!-- Quick Skill Filters -->
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <span class="text-secondary small me-2"><i class="fa-solid fa-filter me-1"></i>Quick Queries:</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill skill-filter-btn" data-skill="Python FastAPI Microservices">Python FastAPI</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill skill-filter-btn" data-skill="NLP and Large Language Models">NLP & LLMs</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill skill-filter-btn" data-skill="Docker Kubernetes Cloud Deployments">Docker & K8s</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill skill-filter-btn" data-skill="PostgreSQL Database Architecture">PostgreSQL</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Grid -->
+        <div class="row g-4" id="search-results-grid">
+            <div class="col-12 text-center text-secondary py-5">
+                <div class="metric-icon icon-blue mx-auto mb-3" style="width: 64px; height: 64px; font-size: 1.8rem;">
+                    <i class="fa-solid fa-vector-square"></i>
+                </div>
+                <h5 class="fw-bold">Type a query or apply structured constraints above</h5>
+                <p class="small text-secondary">The engine queries Qdrant 384-dim vector space and filters candidates by structured metadata attributes.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Right Sidebar Drawer (Matching User's Provided Design) -->
+    <div class="offcanvas offcanvas-end right-menu-drawer" tabindex="-1" id="rightSidebarMenu" aria-labelledby="rightSidebarMenuLabel">
+        <div class="offcanvas-header pb-2 pt-4 px-4 d-flex justify-content-between align-items-center">
+            <h4 class="offcanvas-title fw-bold text-dark m-0" id="rightSidebarMenuLabel">Menu</h4>
+            <div class="d-flex align-items-center gap-2">
+                <button class="drawer-header-icon-btn" id="sidebar-profile-icon-btn" title="User Profile">
+                    <i class="fa-solid fa-user"></i>
+                </button>
+                <button class="drawer-header-icon-btn theme-toggle-btn" id="sidebar-theme-toggle" title="Toggle Theme">
+                    <i class="fa-solid fa-moon text-primary-blue"></i>
+                </button>
+                <button type="button" class="btn-close text-reset drawer-close-btn ms-1" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            </div>
+        </div>
+        
+        <div class="offcanvas-body px-4 py-3 d-flex flex-column justify-content-between">
+            <div>
+                <!-- User Account Card -->
+                <div class="drawer-user-card p-3 mb-3 rounded-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar-circle fs-6" id="drawer-user-avatar">R</div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" id="drawer-user-name">Recruiter User</div>
+                            <div class="small text-secondary text-truncate" id="drawer-user-email">recruiter@ats.ai</div>
+                        </div>
+                        <span class="badge bg-primary ms-auto" id="drawer-user-role-badge">Recruiter</span>
+                    </div>
+                </div>
+
+                <!-- Role Switcher -->
+                <div class="mb-3">
+                    <div class="role-switcher-pill w-100 justify-content-center p-1">
+                        <a href="candidate.html" class="role-btn flex-fill text-center" id="drawer-role-candidate">
+                            <i class="fa-solid fa-user-graduate me-1"></i> Candidate
+                        </a>
+                        <a href="index.html" class="role-btn flex-fill text-center active" id="drawer-role-recruiter">
+                            <i class="fa-solid fa-user-tie me-1"></i> Recruiter
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Explore Section Header -->
+                <div class="drawer-section-title">EXPLORE</div>
+
+                <!-- Navigation List with Chevron (>) -->
+                <div class="drawer-menu-list">
+                    <a href="search.html" class="drawer-menu-item active">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-magnifying-glass text-info" style="width: 20px;"></i>
+                            <span>Vector Search Database</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="index.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-chart-line text-primary-blue" style="width: 20px;"></i>
+                            <span>Command Center</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="candidate.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-user-graduate text-success" style="width: 20px;"></i>
+                            <span>Candidate AI Portal</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="upload.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-cloud-arrow-up text-warning" style="width: 20px;"></i>
+                            <span>Upload / Screen Resumes</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="/docs" target="_blank" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-code text-secondary" style="width: 20px;"></i>
+                            <span>FastAPI Documentation</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square item-arrow"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Drawer Footer: Logout Button -->
+            <div class="pt-4 pb-2 border-top mt-4">
+                <button class="btn btn-outline-danger w-100 rounded-pill py-2 logout-trigger-btn d-flex align-items-center justify-content-center gap-2">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    <span class="fw-semibold">Sign Out</span>
+                </button>
+                <div class="text-center text-secondary small mt-3" style="font-size: 0.72rem;">
+                    ATS Automated Resume Screening &bull; v3.0
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/roadmap_viewer.js?v=20261026_09"></script>
+    <script src="js/profile.js?v=20261026_09"></script>
+    <script src="js/search.js?v=20261026_09"></script>
+</body>
+</html>

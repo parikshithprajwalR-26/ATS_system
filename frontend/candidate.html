@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate AI Portal - Automated Resume Screening</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=12.0">
+    <script src="js/theme.js"></script>
+    <script src="js/auth.js"></script>
+</head>
+
+<body>
+    <!-- Floating Navbar -->
+    <nav class="navbar navbar-floating my-3">
+        <div class="container-fluid d-flex justify-content-between align-items-center">
+            <a class="navbar-brand navbar-brand-gradient d-flex align-items-center" href="candidate.html">
+                <i class="fa-solid fa-graduation-cap me-2 text-primary-blue"></i>
+                <span>Automated Resume Screening</span>
+            </a>
+
+            <!-- Right Controls: Profile Badge, Theme Toggle, Menu Drawer Trigger -->
+            <div class="d-flex align-items-center gap-2">
+                <!-- User Profile Badge -->
+                <div class="user-profile-badge d-flex align-items-center" id="nav-user-badge">
+                    <div class="avatar-circle" id="nav-user-avatar">C</div>
+                    <span class="user-name-text d-none d-md-inline" id="nav-user-name">Candidate</span>
+                    <span class="badge bg-success text-white ms-1 d-none d-sm-inline"
+                        id="nav-user-role-badge">Candidate</span>
+                </div>
+
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle-btn" class="theme-toggle-btn" title="Toggle Theme">
+                    <i class="fa-solid fa-moon text-primary-blue"></i>
+                </button>
+
+                <!-- Offcanvas Right Sidebar Menu Trigger -->
+                <button class="menu-trigger-btn" type="button" data-bs-toggle="offcanvas"
+                    data-bs-target="#rightSidebarMenu" aria-controls="rightSidebarMenu" title="Open Navigation Menu">
+                    <i class="fa-solid fa-bars-staggered text-primary-blue"></i>
+                    <span class="d-none d-sm-inline">Menu</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Candidate Main Container -->
+    <main class="container py-4">
+        <!-- Hero Card -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="glass-card p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <span class="badge bg-primary bg-opacity-10 text-primary-blue mb-2 fw-bold"><i
+                                class="fa-solid fa-star me-1"></i> Candidate AI Portal</span>
+                        <h2 class="fw-bold mb-1">Candidate <span class="text-primary-blue">Resume Screening & Job
+                                Tracker</span></h2>
+                        <p class="text-secondary mb-0">Screen your resume against target jobs, diagnose missing skill
+                            gaps with explainable AI, and track applications across every stage.</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="index.html" class="btn-outline-woco"><i class="fa-solid fa-right-left me-2"></i>
+                            Recruiter Mode</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View Mode Navigation Switcher -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div
+                    class="d-flex align-items-center justify-content-between flex-wrap gap-3 p-2 rounded-4 border bg-card-subtle shadow-sm">
+                    <ul class="nav nav-pills candidate-view-pills mb-0" id="candidateViewTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button
+                                class="nav-link active rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2"
+                                id="tab-screening-btn" data-bs-toggle="pill" data-bs-target="#view-screening"
+                                type="button" role="tab" aria-selected="true">
+                                <i class="fa-solid fa-wand-magic-sparkles text-primary-blue"></i>
+                                <span>Candidate Resume Screening & Fit Meter</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2"
+                                id="tab-tracker-btn" data-bs-toggle="pill" data-bs-target="#view-tracker" type="button"
+                                role="tab" aria-selected="false">
+                                <i class="fa-solid fa-briefcase text-primary-blue"></i>
+                                <span>Personal Job Tracker</span>
+                                <span class="badge bg-primary rounded-pill ms-1" id="tab-tracker-count-badge">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2"
+                                id="tab-discovery-btn" data-bs-toggle="pill" data-bs-target="#view-discovery" type="button"
+                                role="tab" aria-selected="false">
+                                <i class="fa-solid fa-compass text-primary-blue"></i>
+                                <span>Live Company Job Discovery</span>
+                                <span class="badge bg-success rounded-pill ms-1" id="tab-discovery-count-badge">Live</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <button id="top-open-roadmap-btn"
+                            class="btn btn-outline-danger rounded-pill px-3 py-2 fw-bold open-skill-roadmap-trigger"
+                            onclick="window.openSkillRoadmapModal()"
+                            title="Open Personalized Skill-Gap Roadmap & Resources">
+                            <i class="fa-solid fa-route me-1"></i> Skill-Gap Roadmap
+                        </button>
+                        <button id="top-open-resume-viewer-btn"
+                            class="btn btn-outline-success rounded-pill px-3 py-2 fw-bold open-resume-highlight-trigger"
+                            onclick="window.openResumeHighlightModal()"
+                            title="Inspect Evidence-Grounded Resume Highlights">
+                            <i class="fa-solid fa-file-invoice me-1"></i> View Highlighted Resume
+                        </button>
+                        <button id="btn-open-add-app-modal"
+                            class="btn btn-primary-gradient rounded-pill px-3 py-2 fw-bold open-add-app-trigger"
+                            onclick="window.openApplicationModal()">
+                            <i class="fa-solid fa-plus me-1"></i> Add Application
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="candidateViewTabContent">
+            <!-- =========================================================
+                 TAB 1: Candidate AI Resume Screening & Diagnostic Meter (DEFAULT ACTIVE)
+                 ========================================================= -->
+            <div class="tab-pane fade show active" id="view-screening" role="tabpanel"
+                aria-labelledby="tab-screening-btn">
+                <div class="row g-4 mb-4">
+                    <!-- Left Inputs: Step 1 & Step 2 -->
+                    <div class="col-lg-6">
+                        <div class="glass-card p-4 h-100">
+                            <h5 class="fw-bold mb-3"><i
+                                    class="fa-solid fa-file-arrow-up me-2 text-primary-blue"></i>Step 1: Upload Your
+                                Resume</h5>
+
+                            <form id="candidate-opt-form">
+                                <div class="mb-3">
+                                    <label class="form-label text-secondary fw-semibold small">Upload Resume File (PDF,
+                                        DOCX, TXT)</label>
+                                    <input type="file" id="cand-resume-file" class="form-control"
+                                        accept=".pdf,.docx,.txt">
+                                    <div id="file-upload-status" class="mt-2 small d-none"></div>
+                                </div>
+
+                                <div class="mb-3 text-center text-secondary small">- OR PASTE RESUME TEXT -</div>
+
+                                <div class="mb-3">
+                                    <textarea id="cand-resume-text" class="form-control" rows="4"
+                                        placeholder="Paste full resume plain text here..."></textarea>
+                                </div>
+
+                                <hr class="border-secondary my-4">
+
+                                <h5 class="fw-bold mb-3"><i
+                                        class="fa-solid fa-crosshair me-2 text-primary-blue"></i>Step 2: Target Position
+                                </h5>
+                                <div class="mb-3">
+                                    <label class="form-label text-secondary fw-semibold small">Choose Existing Job
+                                        Posting</label>
+                                    <select id="cand-job-select" class="form-select">
+                                        <option value="">Loading job openings...</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3 text-center text-secondary small">- OR PASTE TARGET JOB DESCRIPTION -
+                                </div>
+
+                                <div class="mb-3">
+                                    <textarea id="cand-job-desc" class="form-control" rows="4"
+                                        placeholder="Paste target job description text here..."></textarea>
+                                </div>
+
+                                <button type="submit" id="cand-analyze-btn"
+                                    class="btn-primary-gradient w-100 fw-bold py-2 mt-2">
+                                    <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Analyze Fit & Skill Gaps
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Right Results: Dual Metrics & Skill Gap Breakdown -->
+                    <div class="col-lg-6">
+                        <div class="glass-card p-4 h-100">
+                            <h5 class="fw-bold mb-3"><i
+                                    class="fa-solid fa-chart-pie me-2 text-primary-blue"></i>Diagnostic Fit & Quality
+                                Breakdown</h5>
+
+                            <div id="cand-results-placeholder" class="text-center py-4">
+                                <div class="mb-3">
+                                    <div class="avatar-circle mx-auto mb-2 bg-primary bg-opacity-10 text-primary-blue fs-4"
+                                        style="width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;">
+                                        <i class="fa-solid fa-graduation-cap"></i>
+                                    </div>
+                                    <h5 class="fw-bold text-dark mb-1">AI Fit Diagnostics & Learning Intelligence</h5>
+                                    <p class="small text-secondary mx-auto mb-0" style="max-width: 460px;">Upload your
+                                        resume to calculate custom match metrics, or immediately explore curated
+                                        roadmaps and evidence-grounded highlights below.</p>
+                                </div>
+
+                                <!-- Action Cards Available Before Upload -->
+                                <div class="row g-3 justify-content-center text-start my-2">
+                                    <div class="col-12 col-sm-6">
+                                        <div
+                                            class="p-3 border rounded-3 bg-white shadow-sm h-100 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                    <span class="badge bg-danger text-white"><i
+                                                            class="fa-solid fa-route me-1"></i> Roadmap</span>
+                                                    <strong class="text-dark small">Skill-Gap Learning Roadmap</strong>
+                                                </div>
+                                                <p class="text-secondary small mb-3">Explore multi-phase curricula,
+                                                    official documentation, video courses, and milestone projects.</p>
+                                            </div>
+                                            <div class="d-flex gap-2 flex-wrap">
+                                                <button type="button" id="placeholder-trigger-roadmap-btn"
+                                                    class="btn btn-sm btn-danger rounded-pill px-3 fw-bold open-skill-roadmap-trigger"
+                                                    onclick="window.openSkillRoadmapModal()">
+                                                    <i class="fa-solid fa-route me-1"></i> Use Roadmap
+                                                </button>
+                                                <button type="button" id="placeholder-open-roadmap-btn"
+                                                    class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold open-skill-roadmap-trigger"
+                                                    onclick="window.openSkillRoadmapModal()">
+                                                    <i class="fa-solid fa-compass-drafting me-1"></i> Open Learning
+                                                    Roadmap
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12 col-sm-6">
+                                        <div
+                                            class="p-3 border rounded-3 bg-white shadow-sm h-100 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                    <span class="badge bg-success text-white"><i
+                                                            class="fa-solid fa-file-invoice me-1"></i> Highlights</span>
+                                                    <strong class="text-dark small">Evidence-Grounded Resume</strong>
+                                                </div>
+                                                <p class="text-secondary small mb-3">Inspect keyword evidence highlights
+                                                    with color-coded badges, quantified metrics, and in-document search.
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <button type="button" id="placeholder-open-resume-btn"
+                                                    class="btn btn-sm btn-success rounded-pill px-3 fw-bold open-resume-highlight-trigger"
+                                                    onclick="window.openResumeHighlightModal()">
+                                                    <i class="fa-solid fa-file-invoice me-1"></i> View Highlighted
+                                                    Resume
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="cand-results-content" class="d-none">
+                                <!-- Action Bar: In-App Highlighted Resume Viewer & Skill-Gap Roadmap -->
+                                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                    <span
+                                        class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2">Optimization
+                                        Complete</span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button id="cand-open-roadmap-btn"
+                                            class="btn btn-sm btn-outline-danger rounded-pill open-skill-roadmap-trigger"
+                                            onclick="window.openSkillRoadmapModal()"
+                                            title="Open Personalized Skill-Gap Learning Roadmap & Resources">
+                                            <i class="fa-solid fa-route me-1"></i> Skill-Gap Roadmap
+                                        </button>
+                                        <button id="cand-open-resume-viewer-btn"
+                                            class="btn btn-sm btn-outline-success rounded-pill open-resume-highlight-trigger"
+                                            onclick="window.openResumeHighlightModal()"
+                                            title="Inspect Evidence-Grounded Resume Highlights">
+                                            <i class="fa-solid fa-file-invoice me-1"></i> View Highlighted Resume
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Evaluated Candidate Resume Profile Card -->
+                                <div class="mb-3 p-3 border rounded-3 bg-white" id="cand-profile-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="avatar-circle bg-primary bg-opacity-10 text-primary-blue fw-bold rounded-circle d-flex align-items-center justify-content-center"
+                                                style="width: 36px; height: 36px; font-size: 0.9rem;"
+                                                id="cand-profile-avatar">CV</div>
+                                            <div>
+                                                <h6 class="fw-bold mb-0 text-dark" id="cand-profile-name">Candidate
+                                                    Resume</h6>
+                                                <small class="text-secondary" id="cand-profile-meta">Evaluated from your
+                                                    uploaded resume</small>
+                                            </div>
+                                        </div>
+                                        <span
+                                            class="badge bg-primary bg-opacity-10 text-primary-blue border border-primary-subtle"
+                                            id="cand-profile-target-role">Target Role</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-3 text-secondary small pt-2 border-top">
+                                        <span id="cand-detected-exp"><i
+                                                class="fa-solid fa-briefcase me-1 text-primary-blue"></i><strong>0
+                                                yrs</strong> Experience</span>
+                                        <span id="cand-detected-skills-count"><i
+                                                class="fa-solid fa-code me-1 text-success"></i><strong>0</strong> Skills
+                                            Extracted</span>
+                                        <span id="cand-detected-metrics-count"><i
+                                                class="fa-solid fa-chart-line me-1 text-info"></i><strong>0</strong>
+                                            Metrics Quantified</span>
+                                    </div>
+                                </div>
+
+                                <!-- Dual Metrics (Gap 9) -->
+                                <div class="row g-2 text-center my-3">
+                                    <div class="col-6">
+                                        <div class="p-3 border rounded-3 bg-light">
+                                            <span class="d-block small text-secondary fw-semibold">Job Match
+                                                Score</span>
+                                            <h3 class="fw-bold text-primary-blue mb-0" id="cand-overall-score">0%</h3>
+                                            <small class="text-muted">Job-Specific Fit</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="p-3 border rounded-3 bg-light">
+                                            <span class="d-block small text-secondary fw-semibold">Resume Quality</span>
+                                            <h3 class="fw-bold text-success mb-0" id="cand-quality-score">0%</h3>
+                                            <small class="text-muted">Presentation & Metrics</small>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Detailed Resume Quality & ATS Structure Breakdown (Gap 9) -->
+                                <div class="mb-3 border p-3 rounded-3 bg-white" id="cand-quality-breakdown-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="small fw-bold text-dark"><i
+                                                class="fa-solid fa-award text-success me-1"></i> Resume Quality & ATS
+                                            Score Factors</span>
+                                        <small class="text-secondary" id="cand-quality-word-count">Word Count: 0</small>
+                                    </div>
+                                    <div class="row g-2 text-center small">
+                                        <div class="col-6 col-sm-3">
+                                            <div class="p-2 border rounded-2 bg-light">
+                                                <small class="d-block text-secondary"
+                                                    style="font-size: 0.73rem;">Completeness</small>
+                                                <strong class="text-dark" id="q-completeness-val">0%</strong>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-sm-3">
+                                            <div class="p-2 border rounded-2 bg-light">
+                                                <small class="d-block text-secondary" style="font-size: 0.73rem;">Action
+                                                    Verbs</small>
+                                                <strong class="text-dark" id="q-verbs-val">0%</strong>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-sm-3">
+                                            <div class="p-2 border rounded-2 bg-light">
+                                                <small class="d-block text-secondary" style="font-size: 0.73rem;">Impact
+                                                    Metrics</small>
+                                                <strong class="text-dark" id="q-metrics-val">0%</strong>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-sm-3">
+                                            <div class="p-2 border rounded-2 bg-light">
+                                                <small class="d-block text-secondary" style="font-size: 0.73rem;">Format
+                                                    & Length</small>
+                                                <strong class="text-dark" id="q-length-val">0%</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Progress Metrics -->
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="small fw-semibold">Semantic Context Match</span>
+                                        <span class="small fw-bold text-primary-blue" id="cand-semantic-val">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar bg-primary" id="cand-semantic-bar" style="width: 0%;">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="small fw-semibold">Required Skills Coverage</span>
+                                        <span class="small fw-bold text-success" id="cand-skill-val">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar bg-success" id="cand-skill-bar" style="width: 0%;">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Missing Keywords & Skill Gap Alert (Gap 3) with Learning Roadmap CTA -->
+                                <div class="mb-3 border p-3 rounded-3 bg-white" id="cand-missing-skills-container">
+                                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                        <h6 class="fw-bold text-danger mb-0"><i
+                                                class="fa-solid fa-triangle-exclamation me-1"></i> Missing Skill Gaps
+                                            (Required - Resume):</h6>
+                                        <button type="button" id="btn-trigger-skill-roadmap"
+                                            class="btn btn-sm btn-danger rounded-pill px-3 py-1 fw-bold shadow-sm open-skill-roadmap-trigger"
+                                            onclick="window.openSkillRoadmapModal()"
+                                            title="Open Personalized Skill-Gap Roadmap & Resources">
+                                            <i class="fa-solid fa-route me-1"></i> Use Roadmap
+                                        </button>
+                                    </div>
+                                    <div id="cand-missing-skills" class="d-flex flex-wrap gap-1"></div>
+
+                                    <!-- Interactive CTA callout banner when gaps are detected -->
+                                    <div id="cand-roadmap-callout"
+                                        class="mt-3 p-3 rounded-3 bg-danger bg-opacity-10 border border-danger-subtle">
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                            <div>
+                                                <div class="fw-bold text-danger small mb-1">
+                                                    <i class="fa-solid fa-route me-1"></i> Personalized Skill-Gap
+                                                    Learning Roadmap Ready
+                                                </div>
+                                                <div class="text-secondary small">
+                                                    We've curated official docs, free courses, and portfolio projects to
+                                                    bridge your exact missing skills.
+                                                </div>
+                                            </div>
+                                            <button type="button" id="btn-open-roadmap-cta"
+                                                class="btn btn-sm btn-danger rounded-pill px-3 py-2 fw-bold shadow-sm open-skill-roadmap-trigger"
+                                                onclick="window.openSkillRoadmapModal()">
+                                                <i class="fa-solid fa-compass-drafting me-1"></i> Open Learning Roadmap
+                                                & Resources
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Actionable Improvement Guidance (Gap 10) -->
+                                <div class="p-3 border rounded-3 bg-light">
+                                    <h6 class="fw-bold text-dark mb-2"><i
+                                            class="fa-solid fa-lightbulb me-1 text-warning"></i> Actionable Guidance &
+                                        Improvement Steps:</h6>
+                                    <div id="cand-action-items" class="d-flex flex-column gap-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Explore Tech Opportunities & Screen Against Jobs Section -->
+                <div class="row mb-4" id="jobs-section">
+                    <div class="col-12">
+                        <div class="glass-card p-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <h4 class="fw-bold mb-1"><i
+                                            class="fa-solid fa-briefcase me-2 text-primary-blue"></i>Explore Open
+                                        Positions & Screen Against Jobs</h4>
+                                    <p class="text-secondary small mb-0">Browse company openings and click "Check My
+                                        Match Score" to screen your resume in 1 click.</p>
+                                </div>
+                                <button id="sync-live-jobs-btn"
+                                    class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                                    <i class="fa-solid fa-earth-americas me-1"></i> Sync Live Real-World Jobs
+                                </button>
+                            </div>
+                            <div class="row g-3" id="candidate-jobs-grid">
+                                <div class="col-12 text-center text-secondary py-3">Loading job openings...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =========================================================
+                 TAB 2: Personal Job Application Tracker (Priority 1)
+                 ========================================================= -->
+            <div class="tab-pane fade" id="view-tracker" role="tabpanel" aria-labelledby="tab-tracker-btn">
+                <!-- Pipeline Stage Stats Cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100 active-stat"
+                            data-stage="all" role="button" title="Filter All Applications">
+                            <span class="d-block small text-secondary fw-semibold text-uppercase">Total</span>
+                            <h3 class="fw-bold text-primary-blue mb-0 mt-1" id="stat-total-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Tracked Jobs</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100"
+                            data-stage="applied" role="button" title="Filter Applied Stage">
+                            <span class="d-block small text-primary fw-semibold text-uppercase"><i
+                                    class="fa-solid fa-paper-plane me-1"></i>Applied</span>
+                            <h3 class="fw-bold text-primary mb-0 mt-1" id="stat-applied-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Review Pending</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100"
+                            data-stage="assessment" role="button" title="Filter Assessment Stage">
+                            <span class="d-block small text-info fw-semibold text-uppercase"><i
+                                    class="fa-solid fa-laptop-code me-1"></i>Assessment</span>
+                            <h3 class="fw-bold text-info mb-0 mt-1" id="stat-assessment-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Code & Project</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100"
+                            data-stage="interview" role="button" title="Filter Interview Stage">
+                            <span class="d-block small text-warning fw-semibold text-uppercase"><i
+                                    class="fa-solid fa-calendar-check me-1"></i>Interview</span>
+                            <h3 class="fw-bold text-warning mb-0 mt-1" id="stat-interview-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Scheduled</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100" data-stage="offer"
+                            role="button" title="Filter Offer Stage">
+                            <span class="d-block small text-success fw-semibold text-uppercase"><i
+                                    class="fa-solid fa-award me-1"></i>Offer</span>
+                            <h3 class="fw-bold text-success mb-0 mt-1" id="stat-offer-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Received</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="tracker-stat-card border rounded-4 p-3 text-center bg-card h-100"
+                            data-stage="rejected" role="button" title="Filter Rejected Stage">
+                            <span class="d-block small text-secondary fw-semibold text-uppercase"><i
+                                    class="fa-solid fa-ban me-1"></i>Rejected</span>
+                            <h3 class="fw-bold text-secondary mb-0 mt-1" id="stat-rejected-apps">0</h3>
+                            <small class="text-secondary" style="font-size: 0.72rem;">Archived</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Reminders & Upcoming Interviews Alert Banner -->
+                <div class="row g-3 mb-4" id="tracker-alerts-container">
+                    <!-- Upcoming Interview Alert -->
+                    <div class="col-md-6" id="interview-alert-col">
+                        <div
+                            class="tracker-alert-card border border-warning rounded-4 p-3 bg-card h-100 d-flex align-items-start gap-3 shadow-sm">
+                            <div class="alert-icon-circle bg-warning bg-opacity-15 text-warning p-3 rounded-circle">
+                                <i class="fa-solid fa-calendar-star fa-xl"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge bg-warning text-dark fw-bold"><i
+                                            class="fa-solid fa-clock me-1"></i> Upcoming Interview Scheduled</span>
+                                    <span
+                                        class="badge bg-warning bg-opacity-25 text-dark fw-bold border border-warning-subtle"
+                                        id="interview-countdown-badge">In 2 Days</span>
+                                </div>
+                                <h6 class="fw-bold mb-1 text-dark" id="interview-alert-title">Google - Systems Software
+                                    Engineer</h6>
+                                <p class="small text-secondary mb-2" id="interview-alert-desc">Technical System Design
+                                    Round (Google Meet)</p>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="badge bg-card text-dark border small" id="interview-alert-time"><i
+                                            class="fa-solid fa-calendar-day me-1 text-warning"></i> Scheduled
+                                        Round</span>
+                                    <button
+                                        class="btn btn-sm btn-outline-warning rounded-pill py-0 px-2 fw-semibold open-prep-notes-trigger"
+                                        id="btn-interview-prep" style="font-size: 0.75rem;" data-bs-toggle="modal"
+                                        data-bs-target="#prepNotesModal" onclick="window.openPrepModal()">
+                                        <i class="fa-solid fa-note-sticky me-1"></i> View Prep Notes
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Task Follow-up Reminders Alert -->
+                    <div class="col-md-6" id="reminder-alert-col">
+                        <div
+                            class="tracker-alert-card border border-primary rounded-4 p-3 bg-card h-100 d-flex align-items-start gap-3 shadow-sm">
+                            <div class="alert-icon-circle bg-primary bg-opacity-15 text-primary p-3 rounded-circle">
+                                <i class="fa-solid fa-bell fa-xl"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge bg-primary text-white fw-bold"><i
+                                            class="fa-solid fa-list-check me-1"></i> Upcoming Task Reminder</span>
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle"
+                                        id="reminder-due-tag">Follow-up Due</span>
+                                </div>
+                                <h6 class="fw-bold mb-1 text-dark" id="reminder-alert-title">Stripe - Follow up with
+                                    recruiter</h6>
+                                <p class="small text-secondary mb-2" id="reminder-alert-desc">Follow up on LinkedIn
+                                    regarding engineering referral status</p>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <button class="btn btn-sm btn-success rounded-pill py-1 px-3 fw-semibold"
+                                        id="btn-toggle-reminder-done">
+                                        <i class="fa-solid fa-circle-check me-1"></i> Mark Completed
+                                    </button>
+                                    <small class="text-secondary" id="reminder-countdown-text">Due Tomorrow</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Application List Toolbar & Filters -->
+                <div class="glass-card p-3 mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                        <!-- Stage Filter Pills -->
+                        <div class="d-flex align-items-center gap-1 flex-wrap" id="stage-filter-group">
+                            <button class="btn btn-sm btn-primary rounded-pill px-3 py-1 stage-filter-btn active"
+                                data-stage="all">All (<span id="pill-count-all">0</span>)</button>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 stage-filter-btn"
+                                data-stage="applied">Applied (<span id="pill-count-applied">0</span>)</button>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 stage-filter-btn"
+                                data-stage="assessment">Assessment (<span id="pill-count-assessment">0</span>)</button>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 stage-filter-btn"
+                                data-stage="interview">Interview (<span id="pill-count-interview">0</span>)</button>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 stage-filter-btn"
+                                data-stage="offer">Offer (<span id="pill-count-offer">0</span>)</button>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 stage-filter-btn"
+                                data-stage="rejected">Rejected (<span id="pill-count-rejected">0</span>)</button>
+                        </div>
+
+                        <!-- Search and Quick Actions -->
+                        <div class="d-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0"
+                            style="min-width: 360px;">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-card border-end-0"><i
+                                        class="fa-solid fa-magnifying-glass text-secondary"></i></span>
+                                <input type="text" id="tracker-search-input" class="form-control border-start-0"
+                                    placeholder="Filter by company, role, notes...">
+                            </div>
+                            <button id="btn-tracker-add-app"
+                                class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-bold open-add-app-trigger text-nowrap"
+                                onclick="window.openApplicationModal()">
+                                <i class="fa-solid fa-plus me-1"></i> Add Application
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Applications Grid Container -->
+                <div id="applications-container" class="row g-3">
+                    <!-- Injected dynamically via candidate.js -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="applications-empty-state" class="glass-card p-5 text-center my-4 d-none">
+                    <div class="avatar-circle mx-auto mb-3 bg-primary bg-opacity-10 text-primary-blue"
+                        style="width: 64px; height: 64px; font-size: 1.5rem;">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark">No Applications Found</h5>
+                    <p class="text-secondary small mb-4" id="empty-state-message">You have not recorded any job
+                        applications yet or no results match your filter.</p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button class="btn btn-sm btn-primary-gradient rounded-pill px-4 open-add-app-trigger"
+                            id="btn-empty-add" onclick="window.openApplicationModal()">
+                            <i class="fa-solid fa-plus me-1"></i> Add First Application
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =========================================================
+                 TAB 3: Live Company & Job Website Discovery (New Feature)
+                 ========================================================= -->
+            <div class="tab-pane fade" id="view-discovery" role="tabpanel" aria-labelledby="tab-discovery-btn">
+                <!-- Company & Portal Discovery Header -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="glass-card p-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                                <div>
+                                    <span class="badge bg-success bg-opacity-10 text-success mb-2 fw-bold">
+                                        <i class="fa-solid fa-satellite-dish me-1"></i> Live Real-Time Career Feeds
+                                    </span>
+                                    <h3 class="fw-bold mb-1">
+                                        Company & Job Portal <span class="text-primary-blue">Live Discovery</span>
+                                    </h3>
+                                    <p class="text-secondary small mb-0">
+                                        Dynamically explore real, active job postings fetched directly from official corporate career portals and APIs.
+                                        Screen your resume against real openings in 1-click or add them directly to your tracker.
+                                    </p>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-success rounded-pill px-3 py-2 fw-bold" id="discovery-stream-indicator">
+                                        <i class="fa-solid fa-circle text-white me-1" style="font-size: 0.65rem;"></i> Live Feed Active
+                                    </span>
+                                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3" id="discovery-refresh-btn" title="Refresh Live Feed">
+                                        <i class="fa-solid fa-arrows-rotate me-1"></i> Refresh
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Company / Job Website Selector Buttons -->
+                            <div class="row g-2 mb-4" id="company-selector-row">
+                                <!-- Google -->
+                                <div class="col-6 col-md-4 col-lg">
+                                    <div class="company-source-btn active-source-pill w-100 h-100" data-source="google" role="button">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 36px; height: 36px; background: #4285F4;">
+                                            <i class="fa-brands fa-google fs-5"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div class="fw-bold small text-dark text-truncate">Google</div>
+                                            <span class="badge bg-primary rounded-pill" style="font-size: 0.62rem;">Official Portal</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Amazon -->
+                                <div class="col-6 col-md-4 col-lg">
+                                    <div class="company-source-btn w-100 h-100" data-source="amazon" role="button">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center text-dark" style="width: 36px; height: 36px; background: #FF9900;">
+                                            <i class="fa-brands fa-amazon fs-5 text-dark"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div class="fw-bold small text-dark text-truncate">Amazon</div>
+                                            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 0.62rem;">Official API</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Stripe -->
+                                <div class="col-6 col-md-4 col-lg">
+                                    <div class="company-source-btn w-100 h-100" data-source="stripe" role="button">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 36px; height: 36px; background: #635BFF;">
+                                            <i class="fa-brands fa-stripe-s fs-5"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div class="fw-bold small text-dark text-truncate">Stripe</div>
+                                            <span class="badge bg-primary rounded-pill" style="font-size: 0.62rem;">Live Stream</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- GitLab -->
+                                <div class="col-6 col-md-4 col-lg">
+                                    <div class="company-source-btn w-100 h-100" data-source="gitlab" role="button">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 36px; height: 36px; background: #FC6D26;">
+                                            <i class="fa-brands fa-gitlab fs-5"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div class="fw-bold small text-dark text-truncate">GitLab</div>
+                                            <span class="badge bg-danger rounded-pill" style="font-size: 0.62rem;">All-Remote</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Remote Tech -->
+                                <div class="col-12 col-md-4 col-lg">
+                                    <div class="company-source-btn w-100 h-100" data-source="remote" role="button">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 36px; height: 36px; background: #10B981;">
+                                            <i class="fa-solid fa-globe fs-5"></i>
+                                        </div>
+                                        <div class="overflow-hidden">
+                                            <div class="fw-bold small text-dark text-truncate">Remote Tech</div>
+                                            <span class="badge bg-success rounded-pill" style="font-size: 0.62rem;">Worldwide</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Active Company Header & Filter Bar -->
+                            <div class="p-3 border rounded-4 bg-card-subtle mb-4">
+                                <div class="row g-3 align-items-center">
+                                    <div class="col-lg-5">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <i class="fa-brands fa-google fs-4 text-primary" id="discovery-active-icon"></i>
+                                            <div>
+                                                <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                                                    <span id="discovery-active-company-name">Google</span>
+                                                    <span class="badge bg-primary-subtle text-primary border small" id="discovery-jobs-count-badge">Loading...</span>
+                                                </h5>
+                                                <small class="text-secondary" id="discovery-active-tagline">Official Google Careers Portal</small>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-lg-7">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="input-group">
+                                                <span class="input-group-text bg-card border-end-0 text-secondary">
+                                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                                </span>
+                                                <input type="text" id="discovery-search-input" class="form-control border-start-0"
+                                                    placeholder="Filter by role, skills (e.g. Distributed Systems, Machine Learning, Cloud)...">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Keyword Quick Filters -->
+                                <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-2 border-top">
+                                    <small class="text-secondary fw-semibold text-uppercase" style="font-size: 0.72rem;">Quick Keywords:</small>
+                                    <button class="discovery-keyword-btn active" data-keyword="all">All Roles</button>
+                                    <button class="discovery-keyword-btn" data-keyword="software engineer">Software Engineer</button>
+                                    <button class="discovery-keyword-btn" data-keyword="machine learning">Machine Learning</button>
+                                    <button class="discovery-keyword-btn" data-keyword="backend">Backend</button>
+                                    <button class="discovery-keyword-btn" data-keyword="frontend">Frontend</button>
+                                    <button class="discovery-keyword-btn" data-keyword="cloud">Cloud & DevOps</button>
+                                    <button class="discovery-keyword-btn" data-keyword="fullstack">Fullstack</button>
+                                </div>
+                            </div>
+
+                            <!-- Live Job Cards Grid Container -->
+                            <div class="row g-3" id="discovery-jobs-grid">
+                                <div class="col-12 text-center py-5">
+                                    <div class="spinner-border text-primary-blue mb-3" role="status"></div>
+                                    <h6 class="fw-bold text-dark">Connecting to Live Career Feed...</h6>
+                                    <p class="text-secondary small mb-0">Retrieving active positions and qualifications.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Right Sidebar Drawer (Matching User's Provided Design) -->
+    <div class="offcanvas offcanvas-end right-menu-drawer" tabindex="-1" id="rightSidebarMenu"
+        aria-labelledby="rightSidebarMenuLabel">
+        <div class="offcanvas-header pb-2 pt-4 px-4 d-flex justify-content-between align-items-center">
+            <h4 class="offcanvas-title fw-bold text-dark m-0" id="rightSidebarMenuLabel">Menu</h4>
+            <div class="d-flex align-items-center gap-2">
+                <button class="drawer-header-icon-btn" id="sidebar-profile-icon-btn" title="User Profile">
+                    <i class="fa-solid fa-user"></i>
+                </button>
+                <button class="drawer-header-icon-btn theme-toggle-btn" id="sidebar-theme-toggle" title="Toggle Theme">
+                    <i class="fa-solid fa-moon text-primary-blue"></i>
+                </button>
+                <button type="button" class="btn-close text-reset drawer-close-btn ms-1" data-bs-dismiss="offcanvas"
+                    aria-label="Close"></button>
+            </div>
+        </div>
+
+        <div class="offcanvas-body px-4 py-3 d-flex flex-column justify-content-between">
+            <div>
+                <!-- User Account Card -->
+                <div class="drawer-user-card p-3 mb-3 rounded-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar-circle fs-6" id="drawer-user-avatar">C</div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" id="drawer-user-name">Candidate User</div>
+                            <div class="small text-secondary text-truncate" id="drawer-user-email">candidate@ats.ai
+                            </div>
+                        </div>
+                        <span class="badge bg-success ms-auto" id="drawer-user-role-badge">Candidate</span>
+                    </div>
+                </div>
+
+                <!-- Role Switcher -->
+                <div class="mb-3">
+                    <div class="role-switcher-pill w-100 justify-content-center p-1">
+                        <a href="candidate.html" class="role-btn flex-fill text-center active"
+                            id="drawer-role-candidate">
+                            <i class="fa-solid fa-user-graduate me-1"></i> Candidate
+                        </a>
+                        <a href="index.html" class="role-btn flex-fill text-center" id="drawer-role-recruiter">
+                            <i class="fa-solid fa-user-tie me-1"></i> Recruiter
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Explore Section Header (Exact Match to Design) -->
+                <div class="drawer-section-title">EXPLORE</div>
+
+                <!-- Navigation List with Chevron (>) -->
+                <div class="drawer-menu-list">
+                    <a href="candidate.html" class="drawer-menu-item active" id="drawer-link-screening">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-wand-magic-sparkles text-success" style="width: 20px;"></i>
+                            <span>Candidate Resume Screening</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="candidate.html#tracker" class="drawer-menu-item" id="drawer-link-tracker">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-briefcase text-primary-blue" style="width: 20px;"></i>
+                            <span>Personal Job Tracker</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="javascript:void(0)" class="drawer-menu-item" id="drawer-link-discovery"
+                        onclick="const tab = document.getElementById('tab-discovery-btn'); if (tab) bootstrap.Tab.getOrCreateInstance(tab).show(); const dr = bootstrap.Offcanvas.getInstance(document.getElementById('rightSidebarMenu')); if (dr) dr.hide();">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-compass text-success" style="width: 20px;"></i>
+                            <span>Live Company Job Discovery</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="index.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-chart-line text-primary-blue" style="width: 20px;"></i>
+                            <span>Recruiter Command Center</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="search.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-magnifying-glass text-info" style="width: 20px;"></i>
+                            <span>Vector Search Database</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="upload.html" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-cloud-arrow-up text-warning" style="width: 20px;"></i>
+                            <span>Upload New Resume</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right item-arrow"></i>
+                    </a>
+
+                    <a href="/docs" target="_blank" class="drawer-menu-item">
+                        <span class="d-flex align-items-center gap-3">
+                            <i class="fa-solid fa-code text-secondary" style="width: 20px;"></i>
+                            <span>FastAPI Documentation</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square item-arrow"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Drawer Footer: Logout Button -->
+            <div class="pt-4 pb-2 border-top mt-4">
+                <button
+                    class="btn btn-outline-danger w-100 rounded-pill py-2 logout-trigger-btn d-flex align-items-center justify-content-center gap-2">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    <span class="fw-semibold">Sign Out</span>
+                </button>
+                <div class="text-center text-secondary small mt-3" style="font-size: 0.72rem;">
+                    ATS Automated Resume Screening &bull; v3.0
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- In-App Resume Highlight Viewer Modal -->
+    <div class="modal fade" id="resumeHighlightModal" tabindex="-1" aria-labelledby="resumeHighlightModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+            <div class="modal-content">
+                <!-- Header -->
+                <div class="resume-modal-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar-circle fs-5 bg-primary text-white" id="rv-avatar">
+                            <i class="fa-solid fa-file-invoice"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h5 class="modal-title fw-bold text-dark mb-0" id="rv-candidate-name">Candidate Resume
+                                </h5>
+                                <span class="badge bg-success" id="rv-score-badge">85% Fit</span>
+                            </div>
+                            <small class="text-secondary">Target Role: <strong id="rv-job-title"
+                                    class="text-dark">Senior Backend Engineer</strong></small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                            id="btn-copy-resume-text" title="Copy raw text">
+                            <i class="fa-solid fa-copy me-1"></i> Copy
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                            id="btn-print-resume" title="Print or save as PDF">
+                            <i class="fa-solid fa-print me-1"></i> Print
+                        </button>
+                        <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                    </div>
+                </div>
+
+                <!-- Interactive Toolbar: Filters, In-Document Search & Reader Mode -->
+                <div class="resume-toolbar">
+                    <!-- Filter Pills -->
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="small fw-bold text-secondary text-uppercase me-1"
+                            style="font-size: 0.72rem;">Highlights:</span>
+                        <span class="resume-filter-pill filter-matched active" data-filter="matched"
+                            title="Toggle matched job skills">
+                            <i class="fa-solid fa-check"></i> Matched (<span id="badge-matched-count">0</span>)
+                        </span>
+                        <span class="resume-filter-pill filter-metric active" data-filter="metric"
+                            title="Toggle quantified metrics & impact">
+                            <i class="fa-solid fa-arrow-trend-up"></i> Metrics (<span id="badge-metric-count">0</span>)
+                        </span>
+                        <span class="resume-filter-pill filter-edu active" data-filter="edu"
+                            title="Toggle academic degrees">
+                            <i class="fa-solid fa-graduation-cap"></i> Education (<span id="badge-edu-count">0</span>)
+                        </span>
+                        <span class="resume-filter-pill filter-other active" data-filter="other"
+                            title="Toggle other detected candidate skills">
+                            <i class="fa-solid fa-tag"></i> Other Skills
+                        </span>
+                    </div>
+
+                    <!-- Right Controls: Search, View Mode & Font Size -->
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <!-- Search Box -->
+                        <div class="resume-search-box">
+                            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                            <input type="text" id="resume-viewer-search" placeholder="Search keywords in resume...">
+                            <div class="resume-search-nav">
+                                <small id="search-match-count" class="text-secondary fw-semibold"
+                                    style="font-size: 0.72rem; margin-right: 4px;"></small>
+                                <button type="button" class="resume-search-btn" id="search-prev-btn"
+                                    title="Previous match"><i class="fa-solid fa-chevron-up"></i></button>
+                                <button type="button" class="resume-search-btn" id="search-next-btn"
+                                    title="Next match"><i class="fa-solid fa-chevron-down"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Mode Switcher -->
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-secondary active" id="view-mode-reader"
+                                title="Formatted reader typography">
+                                <i class="fa-solid fa-font me-1"></i> Reader
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="view-mode-mono"
+                                title="Monospace ATS parser view">
+                                <i class="fa-solid fa-code me-1"></i> Mono
+                            </button>
+                        </div>
+
+                        <!-- Font Size Adjuster -->
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-secondary" id="btn-font-smaller"
+                                title="Decrease font size">A-</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btn-font-larger"
+                                title="Increase font size">A+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Body with Split View -->
+                <div class="modal-body p-3">
+                    <!-- Loading Spinner -->
+                    <div id="resume-modal-spinner" class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Loading resume highlights...</span>
+                        </div>
+                        <h6 class="text-secondary">Generating Evidence-Grounded Keyword Highlights...</h6>
+                    </div>
+
+                    <!-- Main Split Pane Content -->
+                    <div id="resume-modal-body-content" class="row g-3 d-none">
+                        <!-- Left Sidebar: Skill Match Radar, Missing Gaps & Metrics -->
+                        <div class="col-lg-4 col-xl-3">
+                            <div class="resume-sidebar-pane">
+                                <!-- Matched Skills Card (Click to jump) -->
+                                <div class="resume-sidebar-card">
+                                    <h6>
+                                        <span><i class="fa-solid fa-circle-check text-success me-1"></i>Matched
+                                            Skills</span>
+                                        <small class="text-muted" style="font-size: 0.7rem;">Click to jump</small>
+                                    </h6>
+                                    <div id="rv-sidebar-matched-skills" class="d-flex flex-wrap gap-1"></div>
+                                </div>
+
+                                <!-- Missing Skill Gaps Card -->
+                                <div class="resume-sidebar-card">
+                                    <h6>
+                                        <span><i class="fa-solid fa-triangle-exclamation text-danger me-1"></i>Missing
+                                            Gaps</span>
+                                        <span class="badge bg-danger text-white" id="badge-missing-count">0</span>
+                                    </h6>
+                                    <div id="rv-sidebar-missing-skills" class="d-flex flex-wrap gap-1"></div>
+                                </div>
+
+                                <!-- Candidate Details Card -->
+                                <div class="resume-sidebar-card">
+                                    <h6><span><i class="fa-solid fa-address-card text-primary me-1"></i>Candidate
+                                            Info</span></h6>
+                                    <div class="small text-secondary mb-1">
+                                        <i class="fa-solid fa-envelope me-1"></i> <span id="rv-sidebar-email">-</span>
+                                    </div>
+                                    <div class="small text-secondary mb-1">
+                                        <i class="fa-solid fa-phone me-1"></i> <span id="rv-sidebar-phone">-</span>
+                                    </div>
+                                    <div class="small text-secondary">
+                                        <i class="fa-solid fa-briefcase me-1"></i> Experience: <strong class="text-dark"
+                                            id="rv-sidebar-exp">-</strong>
+                                    </div>
+                                </div>
+
+                                <!-- Detected Quantified Metrics Card -->
+                                <div class="resume-sidebar-card">
+                                    <h6><span><i class="fa-solid fa-chart-line text-info me-1"></i>Quantified
+                                            Impact</span></h6>
+                                    <div id="rv-sidebar-metrics-list"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Main Document Sheet -->
+                        <div class="col-lg-8 col-xl-9">
+                            <div class="resume-document-container position-relative">
+                                <div id="modal-resume-sheet" class="resume-document-sheet">
+                                    <!-- Injected Highlighted HTML -->
+                                </div>
+
+                                <!-- Mini Feedback Toast -->
+                                <div id="rv-feedback-toast"
+                                    class="position-absolute bottom-0 start-50 translate-middle-x mb-4 px-3 py-2 bg-dark text-white rounded-pill shadow small fw-semibold d-none"
+                                    style="z-index: 100;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer border-top px-4 py-2 d-flex justify-content-between align-items-center">
+                    <small class="text-secondary"><i class="fa-solid fa-shield-halved text-success me-1"></i>
+                        Evidence-Grounded ATS Verification Layer</small>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4"
+                        data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Add/Edit Modal (Priority 1) -->
+    <div class="modal fade" id="applicationModal" tabindex="-1" aria-labelledby="applicationModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <form class="modal-content border-0 shadow-lg" id="application-form">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="avatar-circle bg-primary bg-opacity-10 text-primary-blue fs-5">
+                            <i class="fa-solid fa-briefcase"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold text-dark mb-0" id="applicationModalLabel">Add Job
+                                Application</h5>
+                            <small class="text-secondary">Track job stage, dates, personal notes & reminders</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                        <input type="hidden" id="app-id" value="">
+
+                        <!-- Row 1: Company & Job Title -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Company Name <span
+                                        class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-card text-secondary"><i
+                                            class="fa-solid fa-building"></i></span>
+                                    <input type="text" id="app-company-name" class="form-control"
+                                        placeholder="e.g. Stripe, Google, Datadog" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Job Title <span
+                                        class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-card text-secondary"><i
+                                            class="fa-solid fa-user-gear"></i></span>
+                                    <input type="text" id="app-job-title" class="form-control"
+                                        placeholder="e.g. Senior Backend Engineer" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Location, Salary & Stage -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-secondary">Location</label>
+                                <input type="text" id="app-location" class="form-control"
+                                    placeholder="e.g. Remote, San Francisco, Hybrid">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-secondary">Salary / Compensation</label>
+                                <input type="text" id="app-salary" class="form-control"
+                                    placeholder="e.g. $185,000 - $215,000">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-secondary">Current Stage <span
+                                        class="text-danger">*</span></label>
+                                <select id="app-status" class="form-select fw-semibold" required>
+                                    <option value="applied">Applied</option>
+                                    <option value="assessment">Assessment</option>
+                                    <option value="interview">Interview</option>
+                                    <option value="offer">Offer</option>
+                                    <option value="rejected">Rejected</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Application Date -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Application Date</label>
+                                <input type="date" id="app-applied-date" class="form-control">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-secondary">Job Posting URL
+                                    (Optional)</label>
+                                <input type="url" id="app-job-url" class="form-control"
+                                    placeholder="https://careers.company.com/job/123">
+                            </div>
+                        </div>
+
+                        <!-- Divider: Interview Schedule -->
+                        <div class="p-3 border rounded-3 bg-card-subtle mb-3">
+                            <h6 class="fw-bold mb-2 text-warning d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-calendar-check"></i> Interview Schedule & Round Details
+                            </h6>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-secondary">Interview Date &
+                                        Time</label>
+                                    <input type="datetime-local" id="app-interview-date" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-secondary">Interview Round /
+                                        Type</label>
+                                    <input type="text" id="app-interview-type" class="form-control"
+                                        placeholder="e.g. Technical System Design, Hiring Manager, HR Screen">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Divider: Upcoming Task Reminder -->
+                        <div class="p-3 border rounded-3 bg-card-subtle mb-3">
+                            <h6 class="fw-bold mb-2 text-primary-blue d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-bell"></i> Upcoming Task Reminder
+                            </h6>
+                            <div class="row g-2">
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold text-secondary">Reminder Task</label>
+                                    <input type="text" id="app-reminder-task" class="form-control"
+                                        placeholder="e.g. Follow up with recruiter on LinkedIn referral status">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-secondary">Due Date</label>
+                                    <input type="datetime-local" id="app-reminder-date" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 4: Personal Notes -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Personal Notes & Preparation
+                                Focus</label>
+                            <textarea id="app-notes" class="form-control" rows="3"
+                                placeholder="Key topics to review, referral contacts, questions for interviewers, compensation details..."></textarea>
+                        </div>
+
+                        <!-- Optional: Timeline Transition Note -->
+                        <div id="status-note-container" class="mb-2 d-none">
+                            <label class="form-label small fw-bold text-secondary">Status Change Note (for
+                                Timeline)</label>
+                            <input type="text" id="app-status-note" class="form-control"
+                                placeholder="e.g. Passed coding assessment, scheduled with Engineering Manager">
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-2 d-flex justify-content-between align-items-center">
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                            data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" id="btn-save-application"
+                            class="btn btn-primary-gradient btn-sm rounded-pill px-4 fw-bold">
+                            <i class="fa-solid fa-save me-1"></i> Save Application
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    <!-- Application Timeline of Status Changes Modal -->
+    <div class="modal fade" id="applicationTimelineModal" tabindex="-1" aria-labelledby="timelineModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="avatar-circle bg-info bg-opacity-10 text-info fs-5">
+                            <i class="fa-solid fa-timeline"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h5 class="modal-title fw-bold text-dark mb-0" id="timeline-company-title">Company Name
+                                </h5>
+                                <span class="badge" id="timeline-current-stage-badge">Applied</span>
+                            </div>
+                            <small class="text-secondary" id="timeline-job-title">Job Title</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <!-- Timeline Visual Feed -->
+                    <div class="timeline-container my-2" id="timeline-events-list">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <!-- Advance Status Inline Box -->
+                    <div class="p-3 border rounded-3 bg-card-subtle mt-4">
+                        <h6 class="fw-bold mb-2 text-dark d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-circle-arrow-right text-primary-blue"></i> Advance Status / Add Event
+                            Note
+                        </h6>
+                        <form id="inline-stage-transition-form" class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-secondary">New Stage</label>
+                                <select id="inline-next-stage" class="form-select form-select-sm fw-semibold">
+                                    <option value="applied">Applied</option>
+                                    <option value="assessment">Assessment</option>
+                                    <option value="interview">Interview</option>
+                                    <option value="offer">Offer</option>
+                                    <option value="rejected">Rejected</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold text-secondary">Status Note</label>
+                                <input type="text" id="inline-stage-note" class="form-control form-control-sm"
+                                    placeholder="e.g. Completed technical round, awaiting offer letter">
+                            </div>
+                            <div class="col-md-3">
+                                <button type="submit" class="btn btn-sm btn-primary-gradient w-100 fw-bold">
+                                    <i class="fa-solid fa-arrow-right me-1"></i> Update Stage
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-2 d-flex justify-content-between align-items-center">
+                    <small class="text-secondary"><i class="fa-solid fa-clock-rotate-left me-1"></i> Chronological
+                        Status Tracking History</small>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4"
+                        data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prep Notes & Interview Details Modal -->
+    <div class="modal fade" id="prepNotesModal" tabindex="-1" aria-labelledby="prepNotesModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="avatar-circle bg-warning bg-opacity-10 text-warning fs-5">
+                            <i class="fa-solid fa-note-sticky"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold text-dark mb-0" id="prep-modal-company">Interview Prep Notes
+                            </h5>
+                            <small class="text-secondary" id="prep-modal-role">Role Title</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <div class="p-3 border rounded-3 bg-light mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small fw-bold text-secondary text-uppercase">Interview Scheduled:</span>
+                            <span class="badge bg-warning text-dark fw-bold" id="prep-modal-date">-</span>
+                        </div>
+                        <div class="small text-dark fw-semibold" id="prep-modal-type">-</div>
+                    </div>
+
+                    <h6 class="fw-bold mb-2 text-dark"><i class="fa-solid fa-clipboard-list text-primary-blue me-1"></i>
+                        Personal Preparation Notes:</h6>
+                    <div class="p-3 border rounded-3 bg-card small text-dark" id="prep-modal-notes-content"
+                        style="white-space: pre-wrap; min-height: 100px;">
+                        No personal notes recorded for this application.
+                    </div>
+
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-2 text-dark small text-uppercase text-secondary">Recommended Interview
+                            Checklist:</h6>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="form-check small">
+                                <input class="form-check-input" type="checkbox" id="chk-prep-1" checked>
+                                <label class="form-check-label" for="chk-prep-1">Review core technical concepts and
+                                    system design tradeoffs</label>
+                            </div>
+                            <div class="form-check small">
+                                <input class="form-check-input" type="checkbox" id="chk-prep-2" checked>
+                                <label class="form-check-label" for="chk-prep-2">Prepare STAR-format behavioral stories
+                                    highlighting past impact</label>
+                            </div>
+                            <div class="form-check small">
+                                <input class="form-check-input" type="checkbox" id="chk-prep-3">
+                                <label class="form-check-label" for="chk-prep-3">Draft 3 thoughtful reverse questions
+                                    for the engineering team</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4"
+                        data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Detail Pop-Out Modal (e.g. Datadog, Stripe) -->
+    <div class="modal fade" id="applicationDetailModal" tabindex="-1" aria-labelledby="applicationDetailModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <!-- Header -->
+                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="app-company-avatar fs-4" id="popout-avatar">D</div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <h4 class="modal-title fw-bold text-dark mb-0" id="popout-company-name">Company Name
+                                </h4>
+                                <span class="stage-badge stage-badge-applied" id="popout-stage-badge">
+                                    <i class="fa-solid fa-paper-plane"></i> APPLIED
+                                </span>
+                            </div>
+                            <div class="text-secondary small mt-1">
+                                <span id="popout-job-title" class="fw-semibold">Job Title</span>
+                                <span class="mx-1">&bull;</span>
+                                <span id="popout-location"><i class="fa-solid fa-location-dot me-1"></i>Location</span>
+                                <span class="mx-1" id="popout-salary-separator">&bull;</span>
+                                <span id="popout-salary" class="text-success fw-bold"><i
+                                        class="fa-solid fa-dollar-sign me-1"></i>Salary</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <!-- Body -->
+                <div class="modal-body px-4 py-3">
+                    <!-- Visual Stage Pipeline Tracker -->
+                    <div class="app-pipeline-tracker mb-4">
+                        <div class="d-flex justify-content-between text-center position-relative">
+                            <div class="pipeline-step" id="step-applied">
+                                <div class="pipeline-circle"><i class="fa-solid fa-paper-plane"></i></div>
+                                <span class="pipeline-label">Applied</span>
+                            </div>
+                            <div class="pipeline-step" id="step-assessment">
+                                <div class="pipeline-circle"><i class="fa-solid fa-laptop-code"></i></div>
+                                <span class="pipeline-label">Assessment</span>
+                            </div>
+                            <div class="pipeline-step" id="step-interview">
+                                <div class="pipeline-circle"><i class="fa-solid fa-calendar-check"></i></div>
+                                <span class="pipeline-label">Interview</span>
+                            </div>
+                            <div class="pipeline-step" id="step-offer">
+                                <div class="pipeline-circle"><i class="fa-solid fa-award"></i></div>
+                                <span class="pipeline-label">Offer</span>
+                            </div>
+                        </div>
+                        <div class="pipeline-progress-bar">
+                            <div class="pipeline-progress-fill" id="popout-progress-fill" style="width: 25%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Info Grid (Application Date, Link, etc.) -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <div class="p-3 border rounded-3 bg-card-subtle h-100">
+                                <span class="small text-secondary fw-semibold text-uppercase d-block mb-1">
+                                    <i class="fa-solid fa-calendar-day me-1 text-primary-blue"></i> Application
+                                    Submitted
+                                </span>
+                                <div class="fw-bold text-dark" id="popout-applied-date">-</div>
+                                <small class="text-secondary" id="popout-applied-relative">-</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 border rounded-3 bg-card-subtle h-100">
+                                <span class="small text-secondary fw-semibold text-uppercase d-block mb-1">
+                                    <i class="fa-solid fa-arrow-up-right-from-square me-1 text-primary-blue"></i> Job
+                                    Posting
+                                </span>
+                                <div id="popout-url-container">
+                                    <a href="#" target="_blank" id="popout-job-url"
+                                        class="text-primary-blue text-decoration-none fw-semibold small text-truncate d-block">
+                                        <i class="fa-solid fa-link me-1"></i> View Original Job Listing
+                                    </a>
+                                </div>
+                                <div id="popout-no-url" class="text-secondary small d-none">No external posting link
+                                    saved</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interview Strip (if applicable) -->
+                    <div id="popout-interview-section"
+                        class="p-3 border border-warning rounded-3 bg-card-subtle mb-3 d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-warning text-dark fw-bold">
+                                <i class="fa-solid fa-calendar-check me-1"></i> Interview Scheduled
+                            </span>
+                            <span
+                                class="badge bg-warning bg-opacity-25 text-warning fw-bold border border-warning-subtle"
+                                id="popout-interview-relative">
+                                In 2 Days
+                            </span>
+                        </div>
+                        <h6 class="fw-bold text-dark mt-2 mb-1" id="popout-interview-round">Technical System Design
+                            Round</h6>
+                        <div class="small text-secondary" id="popout-interview-datetime">Scheduled: Oct 26, 2026 at 2:00
+                            PM</div>
+                    </div>
+
+                    <!-- Reminder Box (if applicable) -->
+                    <div id="popout-reminder-section"
+                        class="p-3 border border-primary rounded-3 bg-card-subtle mb-3 d-none">
+                        <div class="d-flex align-items-start gap-2">
+                            <input class="form-check-input mt-1" type="checkbox" id="popout-reminder-checkbox">
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="badge bg-primary text-white fw-bold"><i
+                                            class="fa-solid fa-bell me-1"></i> Upcoming Task Reminder</span>
+                                    <small class="text-secondary" id="popout-reminder-due">Due Tomorrow</small>
+                                </div>
+                                <h6 class="fw-bold text-dark mt-1 mb-0" id="popout-reminder-task">Follow up with
+                                    recruiter</h6>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PERSONAL NOTES SECTION (Full view + Inline Editor) -->
+                    <div class="p-3 border rounded-3 bg-card-subtle mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-note-sticky text-primary-blue"></i> Personal Notes & Preparation
+                                Focus
+                            </h6>
+                            <button type="button"
+                                class="btn btn-sm btn-outline-primary rounded-pill py-0 px-3 fw-semibold"
+                                id="btn-toggle-edit-notes" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-pen-to-square me-1"></i> Edit Notes
+                            </button>
+                        </div>
+
+                        <!-- View Mode -->
+                        <div id="popout-notes-view-mode">
+                            <div class="app-notes-box p-3 rounded-3" id="popout-notes-display"
+                                style="max-height: 160px; overflow-y: auto;">
+                                No personal notes recorded yet.
+                            </div>
+                        </div>
+
+                        <!-- Inline Edit Mode -->
+                        <div id="popout-notes-edit-mode" class="d-none mt-2">
+                            <textarea id="popout-notes-textarea" class="form-control" rows="4"
+                                placeholder="Jot down interview prep notes, referral contacts, topics to review, salary expectations..."></textarea>
+                            <div class="d-flex justify-content-end gap-2 mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                    id="btn-cancel-edit-notes">Cancel</button>
+                                <button type="button" class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-bold"
+                                    id="btn-save-inline-notes">
+                                    <i class="fa-solid fa-check me-1"></i> Save Notes
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status History Timeline Accordion -->
+                    <div class="border rounded-3 p-3 bg-card-subtle">
+                        <h6 class="fw-bold text-dark mb-2 d-flex align-items-center justify-content-between">
+                            <span><i class="fa-solid fa-timeline text-primary-blue me-2"></i>Status Change
+                                Timeline</span>
+                            <span class="badge bg-secondary rounded-pill" id="popout-history-count">1 event</span>
+                        </h6>
+                        <div class="timeline-container my-3" id="popout-timeline-list">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer: Quick Actions -->
+                <div
+                    class="modal-footer border-top px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <!-- Move Stage Dropdown -->
+                    <div class="dropdown">
+                        <button
+                            class="btn btn-sm btn-outline-primary rounded-pill dropdown-toggle px-3 py-1 fw-semibold"
+                            type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fa-solid fa-right-left me-1"></i> Move Stage
+                        </button>
+                        <ul class="dropdown-menu shadow">
+                            <li><a class="dropdown-item small" href="javascript:void(0)" id="popout-stage-to-applied"><i
+                                        class="fa-solid fa-paper-plane text-primary me-2"></i> Move to Applied</a></li>
+                            <li><a class="dropdown-item small" href="javascript:void(0)"
+                                    id="popout-stage-to-assessment"><i
+                                        class="fa-solid fa-laptop-code text-info me-2"></i> Move to Assessment</a></li>
+                            <li><a class="dropdown-item small" href="javascript:void(0)"
+                                    id="popout-stage-to-interview"><i
+                                        class="fa-solid fa-calendar-check text-warning me-2"></i> Move to Interview</a>
+                            </li>
+                            <li><a class="dropdown-item small" href="javascript:void(0)" id="popout-stage-to-offer"><i
+                                        class="fa-solid fa-award text-success me-2"></i> Move to Offer</a></li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item small text-danger" href="javascript:void(0)"
+                                    id="popout-stage-to-rejected"><i class="fa-solid fa-ban me-2"></i> Mark Rejected</a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                            id="popout-btn-delete">
+                            <i class="fa-solid fa-trash me-1"></i> Delete
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                            id="popout-btn-edit-full">
+                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit All Details
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm rounded-pill px-4"
+                            data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Personalized Skill-Gap Learning Roadmap Modal (Feature Requested) -->
+    <div class="modal fade" id="skillRoadmapModal" tabindex="-1" aria-labelledby="skillRoadmapModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <!-- Header -->
+                <div class="modal-header border-bottom px-4 py-3 bg-card">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar-circle bg-danger bg-opacity-10 text-danger fs-5">
+                            <i class="fa-solid fa-route"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <h5 class="modal-title fw-bold text-dark mb-0" id="skillRoadmapModalLabel">Personalized
+                                    Skill-Gap Learning Roadmap</h5>
+                                <span
+                                    class="badge bg-danger bg-opacity-15 text-danger fw-bold border border-danger-subtle"
+                                    id="roadmap-gaps-badge">0 Skill Gaps</span>
+                                <span
+                                    class="badge bg-success bg-opacity-15 text-success fw-bold border border-success-subtle"
+                                    id="roadmap-boost-badge">+0% Fit Potential</span>
+                            </div>
+                            <small class="text-secondary">Target Role: <strong id="roadmap-target-role"
+                                    class="text-dark">Senior Software Engineer</strong> &bull; Estimated Time: <span
+                                    id="roadmap-est-time" class="fw-semibold text-dark">2-3 Weeks</span></small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                            id="btn-add-roadmap-to-tracker"
+                            title="Convert milestone tasks into task reminders in Personal Job Tracker">
+                            <i class="fa-solid fa-briefcase me-1"></i> Add to Job Tracker
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                            id="btn-print-roadmap" title="Print or save as PDF">
+                            <i class="fa-solid fa-print me-1"></i> Print
+                        </button>
+                        <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                    </div>
+                </div>
+
+                <!-- Navigation Pills & Progress Bar -->
+                <div class="px-4 pt-3 pb-2 border-bottom bg-card-subtle">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <ul class="nav nav-pills roadmap-nav-pills gap-1" id="roadmapTab" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active rounded-pill px-3 py-1 small fw-bold"
+                                    id="roadmap-tab-phases" data-bs-toggle="pill" data-bs-target="#roadmap-view-phases"
+                                    type="button" role="tab">
+                                    <i class="fa-solid fa-bars-staggered me-1"></i> Learning Phases & Resources
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link rounded-pill px-3 py-1 small fw-bold" id="roadmap-tab-checklist"
+                                    data-bs-toggle="pill" data-bs-target="#roadmap-view-checklist" type="button"
+                                    role="tab">
+                                    <i class="fa-solid fa-list-check me-1"></i> Interactive Checklist (<span
+                                        id="roadmap-completed-count">0</span>/<span id="roadmap-total-tasks">0</span>)
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link rounded-pill px-3 py-1 small fw-bold" id="roadmap-tab-bullets"
+                                    data-bs-toggle="pill" data-bs-target="#roadmap-view-bullets" type="button"
+                                    role="tab">
+                                    <i class="fa-solid fa-file-pen me-1"></i> Resume Proof Bullets
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Live Progress Indicator -->
+                        <div class="d-flex align-items-center gap-2" style="min-width: 220px;">
+                            <div class="flex-grow-1">
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-success" id="roadmap-progress-bar" style="width: 0%;">
+                                    </div>
+                                </div>
+                            </div>
+                            <small class="fw-bold text-success" id="roadmap-progress-text">0% Done</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="modal-body p-4 bg-card">
+                    <div class="tab-content" id="roadmapTabContent">
+                        <!-- Tab 1: Learning Phases & Curated Resources -->
+                        <div class="tab-pane fade show active" id="roadmap-view-phases" role="tabpanel">
+                            <div id="roadmap-phases-container">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Interactive Checklist -->
+                        <div class="tab-pane fade" id="roadmap-view-checklist" role="tabpanel">
+                            <div class="glass-card p-4">
+                                <h6 class="fw-bold mb-2 text-dark"><i
+                                        class="fa-solid fa-list-check text-primary-blue me-2"></i>Actionable Learning &
+                                    Project Milestones</h6>
+                                <p class="text-secondary small mb-3">Check off items as you study documentation,
+                                    complete video modules, and build your milestone projects. Progress is saved
+                                    automatically.</p>
+                                <div id="roadmap-checklist-container" class="d-flex flex-column gap-2">
+                                    <!-- Injected dynamically -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Resume Proof Bullets -->
+                        <div class="tab-pane fade" id="roadmap-view-bullets" role="tabpanel">
+                            <div class="glass-card p-4">
+                                <h6 class="fw-bold mb-2 text-dark"><i
+                                        class="fa-solid fa-file-pen text-success me-2"></i>Tailored Resume Bullet
+                                    Templates</h6>
+                                <p class="text-secondary small mb-3">Once you complete the hands-on milestone projects,
+                                    adapt these proven action-verb bullet points with quantifiable metrics for your
+                                    resume.</p>
+                                <div id="roadmap-bullets-container" class="d-flex flex-column gap-3">
+                                    <!-- Injected dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div
+                    class="modal-footer border-top px-4 py-2 d-flex justify-content-between align-items-center bg-card">
+                    <small class="text-secondary"><i class="fa-solid fa-graduation-cap me-1"></i> Personalized AI
+                        Guidance tailored to your identified resume skill gaps</small>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4"
+                        data-bs-dismiss="modal">Close Roadmap</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS & Controllers -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/resume_viewer.js?v=20261026_09"></script>
+    <script src="js/roadmap_viewer.js?v=20261026_09"></script>
+    <script src="js/profile.js?v=20261026_09"></script>
+    <script src="js/job_discovery.js?v=20261026_10"></script>
+    <script src="js/candidate.js?v=20261026_09"></script>
+</body>
+
+</html>

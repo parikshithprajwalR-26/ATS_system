@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATS System Architecture Diagram</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Mermaid.js -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.8.0/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg-body: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --primary: #3b82f6;
+            --accent: #10b981;
+            --border: #334155;
+        }
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding: 2rem 1rem;
+        }
+        .header-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.9));
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            padding: 1.75rem 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            margin-bottom: 2rem;
+        }
+        .diagram-container {
+            background: #ffffff;
+            border-radius: 1.25rem;
+            padding: 2.5rem;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
+            margin-bottom: 2rem;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+        }
+        .flow-container {
+            background: #ffffff;
+            border-radius: 1.25rem;
+            padding: 2.5rem;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
+            margin-bottom: 2rem;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            border: none;
+            font-weight: 600;
+            padding: 0.6rem 1.4rem;
+            border-radius: 9999px;
+            transition: all 0.2s ease;
+        }
+        .btn-download:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+            color: white;
+        }
+        .btn-svg {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid var(--border);
+            font-weight: 600;
+            padding: 0.6rem 1.4rem;
+            border-radius: 9999px;
+            transition: all 0.2s ease;
+        }
+        .btn-svg:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid" style="max-width: 1300px;">
+        <!-- Header -->
+        <div class="header-card d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div>
+                <span class="badge bg-success bg-opacity-25 text-success mb-2 px-3 py-1 rounded-pill fw-bold">
+                    <i class="fa-solid fa-layer-group me-1"></i> System Architecture Specification
+                </span>
+                <h2 class="fw-bold mb-1 text-white">Automated Resume Screening ATS Architecture</h2>
+                <p class="text-secondary mb-0 small" style="color: var(--text-sub) !important;">
+                    Microservices, Neural Embeddings, Vector Retrieval, Relational Store, and Live Career Ingestion
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button id="btn-download-png" class="btn btn-download">
+                    <i class="fa-solid fa-download me-2"></i> Download as PNG Image
+                </button>
+                <button id="btn-download-svg" class="btn btn-svg">
+                    <i class="fa-solid fa-file-code me-2"></i> Download SVG
+                </button>
+                <a href="candidate.html" class="btn btn-outline-light rounded-pill px-3">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back to Portal
+                </a>
+            </div>
+        </div>
+
+        <!-- System Architecture Diagram Card -->
+        <div class="card border-0 mb-4" style="background: transparent;">
+            <div class="card-header bg-transparent border-0 px-0 pb-2">
+                <h4 class="fw-bold text-white mb-0">
+                    <i class="fa-solid fa-network-wired text-primary me-2"></i> 1. Full-Stack Microservices Architecture
+                </h4>
+            </div>
+            <div class="diagram-container" id="system-diagram-wrapper">
+                <div class="mermaid" id="mermaid-system">
+flowchart TB
+    subgraph ClientTier ["1. Presentation Tier (Nginx / Client Web UI)"]
+        UI_Cand["Candidate AI Portal<br/>(candidate.html)"]
+        UI_Rec["Recruiter Command Center<br/>(index.html)"]
+        UI_Res["Executive Results & XAI<br/>(results.html)"]
+        UI_Vec["Vector Semantic Search<br/>(search.html)"]
+        UI_Auth["Profile & Auth Modal<br/>(profile.js / auth.js)"]
+    end
+
+    subgraph APITier ["2. API & Gateway Tier (FastAPI / Uvicorn)"]
+        Router["FastAPI REST Router<br/>(/api/v1)"]
+        AuthSvc["Auth & Session Guard<br/>(auth_service.py)"]
+        ParserSvc["Resume Parser & Text Extractor<br/>(resume_parser.py)"]
+        ScreenSvc["Multi-Factor Scoring Engine<br/>(screening_service.py)"]
+        RoadmapSvc["Skill-Gap Roadmap Generator<br/>(roadmap_service.py)"]
+        HighlightSvc["Resume Highlight Grounding<br/>(resume_highlight_service.py)"]
+        LiveJobSvc["Multi-Source Live Jobs Fetcher<br/>(job_fetcher_service.py)"]
+        RecSvc["Recruiter Intelligence & XAI<br/>(recruiter_intelligence.py)"]
+    end
+
+    subgraph MLTier ["3. AI & Vector Inference Tier"]
+        ONNX["ONNX Runtime Engine<br/>(all-MiniLM-L6-v2)"]
+        Embed["384-Dimensional SBERT Vectors"]
+        WeightedJD["JD-Weighted Section Embedding"]
+    end
+
+    subgraph StorageTier ["4. Persistence & Storage Tier"]
+        PG[("PostgreSQL 15 Database<br/>- Users & Profiles<br/>- Job Postings<br/>- Resumes<br/>- Evaluations<br/>- Applications")]
+        QDR[("Qdrant Vector DB<br/>- Cosine Index (384-d)<br/>- Duplicate Detection<br/>- Fast k-NN Search")]
+        PGAdmin["pgAdmin 4<br/>Web GUI Console"]
+    end
+
+    subgraph ExternalFeeds ["5. Live Career Portal Feeds"]
+        GoogleFeed["Google Careers<br/>(Official Portal)"]
+        AmazonFeed["Amazon Jobs<br/>(Official REST API)"]
+        StripeFeed["Stripe Careers<br/>(Greenhouse API)"]
+        GitLabFeed["GitLab Careers<br/>(Greenhouse API)"]
+        RemoteFeed["Remote Tech<br/>(Remotive API)"]
+    end
+
+    UI_Cand & UI_Rec & UI_Res & UI_Vec --> Router
+    Router --> AuthSvc & ParserSvc & ScreenSvc & RoadmapSvc & HighlightSvc & LiveJobSvc & RecSvc
+
+    ScreenSvc --> ONNX
+    ONNX --> Embed --> WeightedJD
+    ScreenSvc --> QDR
+
+    Router --> PG
+    LiveJobSvc --> GoogleFeed & AmazonFeed & StripeFeed & GitLabFeed & RemoteFeed
+    PGAdmin -.-> PG
+                </div>
+            </div>
+        </div>
+
+        <!-- Sequence Diagram Card -->
+        <div class="card border-0 mb-4" style="background: transparent;">
+            <div class="card-header bg-transparent border-0 px-0 pb-2">
+                <h4 class="fw-bold text-white mb-0">
+                    <i class="fa-solid fa-arrows-split-up-and-left text-success me-2"></i> 2. End-to-End Processing & Screening Data Flow
+                </h4>
+            </div>
+            <div class="flow-container" id="flow-diagram-wrapper">
+                <div class="mermaid" id="mermaid-flow">
+sequenceDiagram
+    autonumber
+    actor Candidate
+    participant UI as Candidate Portal (Browser)
+    participant API as FastAPI Backend (/api/v1)
+    participant Parser as Resume Parser
+    participant ML as ONNX SBERT Engine
+    participant Qdrant as Qdrant Vector DB
+    participant PG as PostgreSQL
+
+    Candidate->>UI: Uploads Resume (PDF/DOCX) or Selects Live Job
+    UI->>API: POST /candidate/optimize (Multipart Form)
+    API->>Parser: Extract text, clean null bytes & parse skills
+    API->>ML: Generate 384-d dense embedding vector
+    API->>Qdrant: Query cosine similarity for duplicate / candidate search
+    API->>API: Calculate Hybrid Score (40% Semantic + 35% Skills + 25% Exp)
+    API->>API: Generate Evidence Grounding & Citations
+    API->>PG: Persist Resume, JobPosting & ScreeningEvaluation
+    API-->>UI: Return Report (Score, Gauges, Missing Skills, Roadmap)
+    UI-->>Candidate: Render Fit Meter, Gauges & Highlight Viewer
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: false,
+                htmlLabels: true,
+                curve: 'basis'
+            },
+            sequence: {
+                useMaxWidth: false,
+                showSequenceNumbers: true
+            }
+        });
+
+        // 1-Click PNG Download
+        document.getElementById('btn-download-png').addEventListener('click', function() {
+            const svgEl = document.querySelector('#system-diagram-wrapper svg');
+            if (!svgEl) return alert('Diagram is still rendering. Please wait 1 second.');
+
+            const svgData = new XMLSerializer().serializeToString(svgEl);
+            const canvas = document.createElement('canvas');
+            const svgSize = svgEl.getBoundingClientRect();
+            
+            // Render at 2x high resolution
+            const scale = 2;
+            canvas.width = (svgSize.width || 1200) * scale;
+            canvas.height = (svgSize.height || 800) * scale;
+            const ctx = canvas.getContext('2d');
+            
+            // White background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const img = new Image();
+            img.setAttribute('src', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData))));
+            
+            img.onload = function() {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const pngUrl = canvas.toDataURL('image/png');
+                const downloadLink = document.createElement('a');
+                downloadLink.download = 'ATS_SYSTEM_ARCHITECTURE.png';
+                downloadLink.href = pngUrl;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+            };
+        });
+
+        // 1-Click SVG Download
+        document.getElementById('btn-download-svg').addEventListener('click', function() {
+            const svgEl = document.querySelector('#system-diagram-wrapper svg');
+            if (!svgEl) return alert('Diagram is still rendering.');
+
+            const svgData = new XMLSerializer().serializeToString(svgEl);
+            const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const downloadLink = document.createElement('a');
+            downloadLink.download = 'ATS_SYSTEM_ARCHITECTURE.svg';
+            downloadLink.href = url;
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+        });
+    </script>
+</body>
+</html>
+

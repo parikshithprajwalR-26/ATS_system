@@ -1,0 +1,284 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" width="100%" height="100%" style="background:#0f172a; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="primaryGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+    
+    <!-- Filter Shadow -->
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+    <filter id="glowShadow" x="-15%" y="-15%" width="130%" height="130%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#3b82f6" flood-opacity="0.3"/>
+    </filter>
+
+    <!-- Arrow Markers -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowPrimary" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="920" fill="url(#bgGrad)"/>
+  <rect x="0" y="0" width="1280" height="920" fill="none" stroke="#334155" stroke-width="2"/>
+
+  <!-- ================= HEADER ================= -->
+  <rect x="40" y="24" width="1200" height="70" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <circle cx="75" cy="59" r="18" fill="url(#primaryGrad)"/>
+  <path d="M 67 59 L 73 65 L 84 53" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <text x="108" y="52" fill="#ffffff" font-size="20" font-weight="700">AUTOMATED RESUME SCREENING ATS — SYSTEM ARCHITECTURE</text>
+  <text x="108" y="74" fill="#94a3b8" font-size="12">Multi-Factor Hybrid Matching • Explainable XAI • ONNX Neural Embeddings • Vector Retrieval • PostgreSQL 15</text>
+  
+  <rect x="1090" y="44" width="130" height="30" rx="15" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-width="1"/>
+  <circle cx="1106" cy="59" r="4" fill="#10b981"/>
+  <text x="1118" y="63" fill="#10b981" font-size="11" font-weight="700">PORT 80 / 8000</text>
+
+  <!-- ================= TIER 1: PRESENTATION (NGINX) ================= -->
+  <rect x="40" y="115" width="1200" height="135" rx="14" fill="#1e293b" fill-opacity="0.75" stroke="#3b82f6" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <rect x="60" y="103" width="310" height="24" rx="6" fill="#3b82f6"/>
+  <text x="70" y="119" fill="#ffffff" font-size="11" font-weight="700" letter-spacing="0.5">TIER 1: PRESENTATION &amp; CLIENT UI (NGINX :80)</text>
+
+  <!-- Client Cards -->
+  <g transform="translate(60, 140)">
+    <!-- Candidate Portal -->
+    <rect x="0" y="0" width="220" height="90" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="0" width="220" height="4" rx="2" fill="#10b981"/>
+    <text x="16" y="26" fill="#10b981" font-size="13" font-weight="700">Candidate AI Portal</text>
+    <text x="16" y="44" fill="#64748b" font-size="10">frontend/candidate.html</text>
+    <text x="16" y="64" fill="#94a3b8" font-size="10">• Resume Match &amp; Fit Meter</text>
+    <text x="16" y="78" fill="#94a3b8" font-size="10">• Live Job Discovery &amp; Tracker</text>
+  </g>
+
+  <g transform="translate(300, 140)">
+    <!-- Recruiter Center -->
+    <rect x="0" y="0" width="220" height="90" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="0" width="220" height="4" rx="2" fill="#3b82f6"/>
+    <text x="16" y="26" fill="#60a5fa" font-size="13" font-weight="700">Recruiter Center</text>
+    <text x="16" y="44" fill="#64748b" font-size="10">frontend/index.html</text>
+    <text x="16" y="64" fill="#94a3b8" font-size="10">• Multi-Candidate Leaderboard</text>
+    <text x="16" y="78" fill="#94a3b8" font-size="10">• Weight Calibration Sliders</text>
+  </g>
+
+  <g transform="translate(540, 140)">
+    <!-- Results & XAI -->
+    <rect x="0" y="0" width="220" height="90" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="0" width="220" height="4" rx="2" fill="#f59e0b"/>
+    <text x="16" y="26" fill="#f59e0b" font-size="13" font-weight="700">Evaluation &amp; XAI</text>
+    <text x="16" y="44" fill="#64748b" font-size="10">frontend/results.html</text>
+    <text x="16" y="64" fill="#94a3b8" font-size="10">• Factor Breakdown &amp; Gauges</text>
+    <text x="16" y="78" fill="#94a3b8" font-size="10">• Counterfactual What-If Sim</text>
+  </g>
+
+  <g transform="translate(780, 140)">
+    <!-- Vector Search -->
+    <rect x="0" y="0" width="210" height="90" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="0" width="210" height="4" rx="2" fill="#8b5cf6"/>
+    <text x="16" y="26" fill="#a78bfa" font-size="13" font-weight="700">Vector Search UI</text>
+    <text x="16" y="44" fill="#64748b" font-size="10">frontend/search.html</text>
+    <text x="16" y="64" fill="#94a3b8" font-size="10">• Natural Language Queries</text>
+    <text x="16" y="78" fill="#94a3b8" font-size="10">• Semantic k-NN Retrieval</text>
+  </g>
+
+  <g transform="translate(1010, 140)">
+    <!-- Modals & Auth -->
+    <rect x="0" y="0" width="210" height="90" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="0" width="210" height="4" rx="2" fill="#06b6d4"/>
+    <text x="16" y="26" fill="#22d3ee" font-size="13" font-weight="700">Modals &amp; Controllers</text>
+    <text x="16" y="44" fill="#64748b" font-size="10">profile.js / roadmap_viewer.js</text>
+    <text x="16" y="64" fill="#94a3b8" font-size="10">• Interactive Profile Editor</text>
+    <text x="16" y="78" fill="#94a3b8" font-size="10">• Highlight Viewer Grounding</text>
+  </g>
+
+  <!-- Flow Connector 1 -> 2 -->
+  <line x1="640" y1="250" x2="640" y2="285" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrowPrimary)"/>
+  <rect x="540" y="258" width="200" height="20" rx="10" fill="#1e293b" stroke="#3b82f6" stroke-width="1"/>
+  <text x="555" y="272" fill="#93c5fd" font-size="10" font-weight="600">REST API /api/v1 (JSON)</text>
+
+  <!-- ================= TIER 2: BACKEND ENGINE (FASTAPI) ================= -->
+  <rect x="40" y="285" width="1200" height="165" rx="14" fill="#1e293b" fill-opacity="0.85" stroke="#10b981" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <rect x="60" y="273" width="350" height="24" rx="6" fill="#10b981"/>
+  <text x="70" y="289" fill="#ffffff" font-size="11" font-weight="700" letter-spacing="0.5">TIER 2: APPLICATION &amp; ML SERVICE (FASTAPI :8000)</text>
+
+  <!-- Service Boxes -->
+  <g transform="translate(60, 310)">
+    <!-- Parser -->
+    <rect x="0" y="0" width="180" height="120" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="14" y="24" fill="#10b981" font-size="12" font-weight="700">Resume Parser</text>
+    <text x="14" y="38" fill="#64748b" font-size="9">resume_parser.py</text>
+    <text x="14" y="58" fill="#cbd5e1" font-size="10">• PDF/DOCX Parsing</text>
+    <text x="14" y="74" fill="#cbd5e1" font-size="10">• UTF-8 Null Sanitizer</text>
+    <text x="14" y="90" fill="#cbd5e1" font-size="10">• Skill Synonym Map</text>
+    <text x="14" y="106" fill="#cbd5e1" font-size="10">• Adversarial Guard</text>
+  </g>
+
+  <g transform="translate(255, 310)">
+    <!-- Screening Engine -->
+    <rect x="0" y="0" width="225" height="120" rx="8" fill="#0f172a" stroke="#3b82f6"/>
+    <text x="14" y="24" fill="#60a5fa" font-size="12" font-weight="700">Hybrid Match Engine</text>
+    <text x="14" y="38" fill="#64748b" font-size="9">screening_service.py</text>
+    <text x="14" y="58" fill="#cbd5e1" font-size="10">• 40% Semantic Cosine Match</text>
+    <text x="14" y="74" fill="#cbd5e1" font-size="10">• 35% Hard Skills Coverage</text>
+    <text x="14" y="90" fill="#cbd5e1" font-size="10">• 25% Experience Rating</text>
+    <text x="14" y="106" fill="#cbd5e1" font-size="10">• Weighted JD Embeddings</text>
+  </g>
+
+  <g transform="translate(495, 310)">
+    <!-- Recruiter Intel -->
+    <rect x="0" y="0" width="220" height="120" rx="8" fill="#0f172a" stroke="#f59e0b"/>
+    <text x="14" y="24" fill="#f59e0b" font-size="12" font-weight="700">Recruiter Intelligence</text>
+    <text x="14" y="38" fill="#64748b" font-size="9">recruiter_intelligence.py</text>
+    <text x="14" y="58" fill="#cbd5e1" font-size="10">• XAI Executive Summaries</text>
+    <text x="14" y="74" fill="#cbd5e1" font-size="10">• Tailored Outreach Emails</text>
+    <text x="14" y="90" fill="#cbd5e1" font-size="10">• Evidence Citations Link</text>
+    <text x="14" y="106" fill="#cbd5e1" font-size="10">• Human Feedback Loop</text>
+  </g>
+
+  <g transform="translate(730, 310)">
+    <!-- Roadmap & Highlight -->
+    <rect x="0" y="0" width="230" height="120" rx="8" fill="#0f172a" stroke="#8b5cf6"/>
+    <text x="14" y="24" fill="#a78bfa" font-size="12" font-weight="700">Roadmap &amp; Highlight</text>
+    <text x="14" y="38" fill="#64748b" font-size="9">roadmap_service.py</text>
+    <text x="14" y="58" fill="#cbd5e1" font-size="10">• 4-Week Skill Action Plans</text>
+    <text x="14" y="74" fill="#cbd5e1" font-size="10">• Curated Courses &amp; Repos</text>
+    <text x="14" y="90" fill="#cbd5e1" font-size="10">• Actionable Resume Bullets</text>
+    <text x="14" y="106" fill="#cbd5e1" font-size="10">• Visual Highlight Overlays</text>
+  </g>
+
+  <g transform="translate(975, 310)">
+    <!-- Live Job Ingestion -->
+    <rect x="0" y="0" width="245" height="120" rx="8" fill="#0f172a" stroke="#06b6d4"/>
+    <text x="14" y="24" fill="#22d3ee" font-size="12" font-weight="700">Live Career Sync</text>
+    <text x="14" y="38" fill="#64748b" font-size="9">job_fetcher_service.py</text>
+    <text x="14" y="58" fill="#cbd5e1" font-size="10">• Google Careers Live Portal</text>
+    <text x="14" y="74" fill="#cbd5e1" font-size="10">• Amazon Jobs REST API</text>
+    <text x="14" y="90" fill="#cbd5e1" font-size="10">• Stripe &amp; GitLab Greenhouse</text>
+    <text x="14" y="106" fill="#cbd5e1" font-size="10">• Remotive Global Remote</text>
+  </g>
+
+  <!-- Connectors from Tier 2 down -->
+  <line x1="200" y1="450" x2="200" y2="495" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="450" y1="450" x2="450" y2="495" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="850" y1="450" x2="850" y2="495" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1100" y1="450" x2="1100" y2="495" stroke="#06b6d4" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ================= TIER 3 & 4: STORAGE, ML & EXTERNAL ================= -->
+  <!-- Left: ML & Inference Engine -->
+  <g transform="translate(40, 495)">
+    <rect width="360" height="210" rx="14" fill="#1e293b" stroke="#8b5cf6" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="20" y="-12" width="220" height="24" rx="6" fill="#8b5cf6"/>
+    <text x="30" y="4" fill="#ffffff" font-size="11" font-weight="700">TIER 3: ML INFERENCE</text>
+
+    <rect x="20" y="24" width="320" height="50" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="46" fill="#a78bfa" font-size="12" font-weight="700">ONNX Runtime Engine</text>
+    <text x="34" y="62" fill="#94a3b8" font-size="10">all-MiniLM-L6-v2 Quantized Model (CPU Optimized)</text>
+
+    <rect x="20" y="84" width="320" height="50" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="106" fill="#60a5fa" font-size="12" font-weight="700">384-D Dense Vectors</text>
+    <text x="34" y="122" fill="#94a3b8" font-size="10">Normalized sentence embeddings with chunking</text>
+
+    <rect x="20" y="144" width="320" height="50" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="166" fill="#10b981" font-size="12" font-weight="700">Section-Weighted Embedder</text>
+    <text x="34" y="182" fill="#94a3b8" font-size="10">Higher vector mass to required technical skills</text>
+  </g>
+
+  <!-- Middle: Data Tier (PostgreSQL + Qdrant) -->
+  <g transform="translate(425, 495)">
+    <rect width="460" height="210" rx="14" fill="#1e293b" stroke="#3b82f6" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="20" y="-12" width="230" height="24" rx="6" fill="#3b82f6"/>
+    <text x="30" y="4" fill="#ffffff" font-size="11" font-weight="700">TIER 4: DATA &amp; VECTORS</text>
+
+    <!-- PostgreSQL -->
+    <rect x="20" y="24" width="200" height="170" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="48" fill="#60a5fa" font-size="13" font-weight="700">PostgreSQL 15</text>
+    <text x="34" y="64" fill="#64748b" font-size="10">Port 5433:5432 (Asyncpg)</text>
+    <text x="34" y="88" fill="#cbd5e1" font-size="10">• users &amp; auth_profiles</text>
+    <text x="34" y="106" fill="#cbd5e1" font-size="10">• job_postings</text>
+    <text x="34" y="124" fill="#cbd5e1" font-size="10">• resumes &amp; skills JSONB</text>
+    <text x="34" y="142" fill="#cbd5e1" font-size="10">• screening_evaluations</text>
+    <text x="34" y="160" fill="#cbd5e1" font-size="10">• job_applications (Pipeline)</text>
+    <text x="34" y="178" fill="#cbd5e1" font-size="10">• pgAdmin 4 (Port :5050)</text>
+
+    <!-- Qdrant -->
+    <rect x="240" y="24" width="200" height="170" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="254" y="48" fill="#f59e0b" font-size="13" font-weight="700">Qdrant Vector DB</text>
+    <text x="254" y="64" fill="#64748b" font-size="10">Port 6335:6333 (REST/gRPC)</text>
+    <text x="254" y="88" fill="#cbd5e1" font-size="10">• Collection: 'resumes'</text>
+    <text x="254" y="106" fill="#cbd5e1" font-size="10">• 384-d Cosine Metric</text>
+    <text x="254" y="124" fill="#cbd5e1" font-size="10">• HNSW Indexing</text>
+    <text x="254" y="142" fill="#cbd5e1" font-size="10">• Sub-10ms k-NN Search</text>
+    <text x="254" y="160" fill="#cbd5e1" font-size="10">• Duplicate Check (&gt;=92%)</text>
+    <text x="254" y="178" fill="#cbd5e1" font-size="10">• Web Console Dashboard</text>
+  </g>
+
+  <!-- Right: Live External Career APIs -->
+  <g transform="translate(910, 495)">
+    <rect width="330" height="210" rx="14" fill="#1e293b" stroke="#06b6d4" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="20" y="-12" width="240" height="24" rx="6" fill="#06b6d4"/>
+    <text x="30" y="4" fill="#ffffff" font-size="11" font-weight="700">TIER 5: LIVE CAREER FEEDS</text>
+
+    <rect x="20" y="24" width="290" height="32" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="32" y="45" fill="#4285F4" font-size="11" font-weight="700">Google Careers</text>
+    <text x="140" y="45" fill="#94a3b8" font-size="10">Official Careers Portal (Live)</text>
+
+    <rect x="20" y="62" width="290" height="32" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="32" y="83" fill="#FF9900" font-size="11" font-weight="700">Amazon Jobs</text>
+    <text x="140" y="83" fill="#94a3b8" font-size="10">Official REST Search API</text>
+
+    <rect x="20" y="100" width="290" height="32" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="32" y="121" fill="#635BFF" font-size="11" font-weight="700">Stripe Careers</text>
+    <text x="140" y="121" fill="#94a3b8" font-size="10">Official Greenhouse API</text>
+
+    <rect x="20" y="138" width="290" height="32" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="32" y="159" fill="#FC6D26" font-size="11" font-weight="700">GitLab Careers</text>
+    <text x="140" y="159" fill="#94a3b8" font-size="10">All-Remote Greenhouse API</text>
+
+    <rect x="20" y="176" width="290" height="26" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="32" y="193" fill="#10B981" font-size="11" font-weight="700">Remote Tech</text>
+    <text x="140" y="193" fill="#94a3b8" font-size="10">Global Remotive API</text>
+  </g>
+
+  <!-- ================= BOTTOM BANNER: DOCKER COMPOSE ================= -->
+  <rect x="40" y="730" width="1200" height="155" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5" filter="url(#cardShadow)"/>
+  
+  <rect x="60" y="748" width="260" height="30" rx="8" fill="#2563eb" fill-opacity="0.2" stroke="#2563eb" stroke-width="1"/>
+  <text x="74" y="768" fill="#60a5fa" font-size="12" font-weight="700">CONTAINER ORCHESTRATION</text>
+  
+  <text x="60" y="808" fill="#ffffff" font-size="13" font-weight="600">5 Isolated Docker Containers Connected on Bridge Network `ats_network`:</text>
+  <text x="60" y="830" fill="#94a3b8" font-size="11">1. `ats_nginx_frontend` (Port 80) — Serves static SPA and proxies /api requests to FastAPI backend</text>
+  <text x="60" y="848" fill="#94a3b8" font-size="11">2. `ats_fastapi_backend` (Port 8000) — Asynchronous Python REST microservice with ONNX inference</text>
+  <text x="60" y="866" fill="#94a3b8" font-size="11">3. `ats_postgres_db` (Port 5433) — Relational store with ACID guarantees and JSONB support</text>
+  
+  <text x="660" y="830" fill="#94a3b8" font-size="11">4. `ats_qdrant_vector` (Port 6335) — Vector similarity engine indexing 384-d resume embeddings</text>
+  <text x="660" y="848" fill="#94a3b8" font-size="11">5. `ats_pgadmin` (Port 5050) — Web administration console for database monitoring</text>
+  <text x="660" y="866" fill="#10b981" font-size="11" font-weight="600">Single-Command Startup: `docker compose up -d` or `./run.ps1`</text>
+</svg>
+

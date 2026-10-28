@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%" style="background:#0f172a; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Background & Card Gradients -->
+    <linearGradient id="coreBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="50%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="headerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="candGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="recGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="engineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="aiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="qdrantGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="pgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.4"/>
+    </filter>
+    <filter id="boxGlow" x="-10%" y="-10%" width="120%" height="120%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#3b82f6" flood-opacity="0.25"/>
+    </filter>
+
+    <!-- Arrow Marker -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="1200" height="800" fill="url(#coreBgGrad)"/>
+  <rect x="0" y="0" width="1200" height="800" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- ================= TOP HEADER ================= -->
+  <g transform="translate(40, 24)">
+    <rect width="1120" height="66" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="0" y="0" width="6" height="66" rx="3" fill="url(#headerGrad)"/>
+    <text x="30" y="32" fill="#ffffff" font-size="18" font-weight="700" letter-spacing="0.3">CORE SYSTEM ARCHITECTURE — AUTOMATED RESUME SCREENING ATS</text>
+    <text x="30" y="52" fill="#94a3b8" font-size="12">End-to-End Core Pipeline: Ingestion • SBERT Neural Embeddings • Hybrid Scoring • PostgreSQL &amp; Qdrant</text>
+    
+    <rect x="970" y="20" width="130" height="26" rx="13" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-width="1"/>
+    <circle cx="985" cy="33" r="4" fill="#10b981"/>
+    <text x="996" y="37" fill="#10b981" font-size="11" font-weight="700">DOCKER READY</text>
+  </g>
+
+  <!-- ================= 1. CLIENT TIER (FRONTEND) ================= -->
+  <g transform="translate(40, 110)">
+    <rect width="1120" height="110" rx="12" fill="#1e293b" fill-opacity="0.8" stroke="#334155" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="20" y="-10" width="220" height="20" rx="5" fill="#3b82f6"/>
+    <text x="28" y="4" fill="#ffffff" font-size="10" font-weight="700">1. CLIENT TIER (NGINX :80)</text>
+
+    <!-- Candidate Portal -->
+    <rect x="25" y="24" width="340" height="70" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.2"/>
+    <circle cx="50" cy="48" r="14" fill="url(#candGrad)"/>
+    <text x="44" y="53" fill="#ffffff" font-size="12" font-weight="bold">C</text>
+    <text x="74" y="44" fill="#34d399" font-size="13" font-weight="700">Candidate AI Portal</text>
+    <text x="74" y="60" fill="#94a3b8" font-size="11">Fit Meter • Skill-Gap Roadmap • Live Job Discovery</text>
+    <text x="74" y="74" fill="#64748b" font-size="10">frontend/candidate.html</text>
+
+    <!-- Recruiter Center -->
+    <rect x="390" y="24" width="340" height="70" rx="8" fill="#0f172a" stroke="#3b82f6" stroke-width="1.2"/>
+    <circle cx="415" cy="48" r="14" fill="url(#recGrad)"/>
+    <text x="409" y="53" fill="#ffffff" font-size="12" font-weight="bold">R</text>
+    <text x="439" y="44" fill="#60a5fa" font-size="13" font-weight="700">Recruiter Command Center</text>
+    <text x="439" y="60" fill="#94a3b8" font-size="11">Candidate Ranking • XAI Summaries • Calibration</text>
+    <text x="439" y="74" fill="#64748b" font-size="10">frontend/index.html</text>
+
+    <!-- Vector Search & Analytics -->
+    <rect x="755" y="24" width="340" height="70" rx="8" fill="#0f172a" stroke="#8b5cf6" stroke-width="1.2"/>
+    <circle cx="780" cy="48" r="14" fill="url(#aiGrad)"/>
+    <text x="774" y="53" fill="#ffffff" font-size="12" font-weight="bold">V</text>
+    <text x="804" y="44" fill="#c084fc" font-size="13" font-weight="700">Vector Search &amp; Highlights</text>
+    <text x="804" y="60" fill="#94a3b8" font-size="11">Semantic Search (Qdrant) • Grounded Citations</text>
+    <text x="804" y="74" fill="#64748b" font-size="10">frontend/search.html &amp; results.html</text>
+  </g>
+
+  <!-- Flow Arrow: Client -> Gateway -->
+  <line x1="600" y1="220" x2="600" y2="255" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="520" y="228" width="160" height="18" rx="9" fill="#0f172a" stroke="#3b82f6" stroke-width="1"/>
+  <text x="532" y="241" fill="#93c5fd" font-size="10" font-weight="600">REST API /api/v1 (JSON)</text>
+
+  <!-- ================= 2. CORE BACKEND SERVICE (FASTAPI) ================= -->
+  <g transform="translate(40, 255)">
+    <rect width="1120" height="175" rx="12" fill="#1e293b" fill-opacity="0.9" stroke="#6366f1" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="20" y="-10" width="280" height="20" rx="5" fill="#6366f1"/>
+    <text x="28" y="4" fill="#ffffff" font-size="10" font-weight="700">2. CORE API &amp; APPLICATION LAYER (FASTAPI :8000)</text>
+
+    <!-- Sub-Module 1: Ingestion & Parser -->
+    <rect x="25" y="25" width="260" height="130" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="40" y="48" fill="#34d399" font-size="13" font-weight="700">Resume Parser Engine</text>
+    <text x="40" y="64" fill="#64748b" font-size="10">app/services/resume_parser.py</text>
+    <text x="40" y="86" fill="#cbd5e1" font-size="11">• PDF/DOCX Text Extractor</text>
+    <text x="40" y="104" fill="#cbd5e1" font-size="11">• Null Byte Sanitizer (\x00)</text>
+    <text x="40" y="122" fill="#cbd5e1" font-size="11">• Skill Normalizer &amp; Synonyms</text>
+    <text x="40" y="140" fill="#cbd5e1" font-size="11">• Adversarial Injection Guard</text>
+
+    <!-- Sub-Module 2: Multi-Factor Match Engine -->
+    <rect x="305" y="25" width="370" height="130" rx="8" fill="#0f172a" stroke="#3b82f6" stroke-width="1.2"/>
+    <text x="320" y="48" fill="#60a5fa" font-size="13" font-weight="700">Multi-Factor Hybrid Matcher</text>
+    <text x="320" y="64" fill="#64748b" font-size="10">app/services/screening_service.py</text>
+    
+    <rect x="320" y="74" width="340" height="32" rx="6" fill="#1e293b" stroke="#334155"/>
+    <text x="330" y="94" fill="#fbbf24" font-size="11" font-weight="bold">Score = (0.40 × Sim) + (0.35 × Skills) + (0.25 × Exp)</text>
+    
+    <text x="320" y="122" fill="#cbd5e1" font-size="11">• Section-Weighted JD Embeddings (High technical mass)</text>
+    <text x="320" y="140" fill="#cbd5e1" font-size="11">• Grounded Sentence Citations &amp; Missing Skills Diagnostics</text>
+
+    <!-- Sub-Module 3: Intelligence & Roadmap -->
+    <rect x="695" y="25" width="220" height="130" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="710" y="48" fill="#c084fc" font-size="13" font-weight="700">Roadmap &amp; XAI Intel</text>
+    <text x="710" y="64" fill="#64748b" font-size="10">roadmap_service.py &amp; recruiter_intelligence.py</text>
+    <text x="710" y="86" fill="#cbd5e1" font-size="11">• 4-Week Skill Action Plans</text>
+    <text x="710" y="104" fill="#cbd5e1" font-size="11">• Curated Courses &amp; Repos</text>
+    <text x="710" y="122" fill="#cbd5e1" font-size="11">• XAI Executive Summaries</text>
+    <text x="710" y="140" fill="#cbd5e1" font-size="11">• AI Outreach Candidate Email</text>
+
+    <!-- Sub-Module 4: Live Discovery Sync -->
+    <rect x="935" y="25" width="160" height="130" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="948" y="48" fill="#22d3ee" font-size="13" font-weight="700">Live Career Feeds</text>
+    <text x="948" y="64" fill="#64748b" font-size="10">job_fetcher_service.py</text>
+    <text x="948" y="86" fill="#cbd5e1" font-size="11">• Google Careers</text>
+    <text x="948" y="104" fill="#cbd5e1" font-size="11">• Amazon Jobs API</text>
+    <text x="948" y="122" fill="#cbd5e1" font-size="11">• Stripe &amp; GitLab</text>
+    <text x="948" y="140" fill="#cbd5e1" font-size="11">• Remote Tech Openings</text>
+  </g>
+
+  <!-- Flow Arrows: Backend -> Inference & Storage -->
+  <line x1="260" y1="430" x2="260" y2="475" stroke="#a78bfa" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="210" y="455" fill="#a78bfa" font-size="10" font-weight="bold">Inference</text>
+
+  <line x1="600" y1="430" x2="600" y2="475" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="560" y="455" fill="#38bdf8" font-size="10" font-weight="bold">PostgreSQL</text>
+
+  <line x1="940" y1="430" x2="940" y2="475" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text x="900" y="455" fill="#fbbf24" font-size="10" font-weight="bold">384-d Vectors</text>
+
+  <!-- ================= 3. AI & DUAL STORAGE TIER ================= -->
+  <!-- Box 1: SBERT ONNX Inference -->
+  <g transform="translate(40, 475)">
+    <rect width="340" height="200" rx="12" fill="#1e293b" stroke="#8b5cf6" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="20" y="-10" width="220" height="20" rx="5" fill="#8b5cf6"/>
+    <text x="28" y="4" fill="#ffffff" font-size="10" font-weight="700">3. NEURAL INFERENCE (ONNX)</text>
+
+    <rect x="20" y="24" width="300" height="48" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="44" fill="#c084fc" font-size="12" font-weight="700">ONNX Runtime Engine (CPU)</text>
+    <text x="34" y="60" fill="#94a3b8" font-size="10">Quantized all-MiniLM-L6-v2 Model</text>
+
+    <rect x="20" y="80" width="300" height="48" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="100" fill="#60a5fa" font-size="12" font-weight="700">384-Dimensional Vectors</text>
+    <text x="34" y="116" fill="#94a3b8" font-size="10">Dense contextual embeddings with token pooling</text>
+
+    <rect x="20" y="136" width="300" height="48" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="156" fill="#34d399" font-size="12" font-weight="700">Sub-15ms Latency</text>
+    <text x="34" y="172" fill="#94a3b8" font-size="10">Eliminates heavy GPU requirements in production</text>
+  </g>
+
+  <!-- Box 2: PostgreSQL Relational Database -->
+  <g transform="translate(420, 475)">
+    <rect width="360" height="200" rx="12" fill="#1e293b" stroke="#0ea5e9" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="20" y="-10" width="230" height="20" rx="5" fill="#0ea5e9"/>
+    <text x="28" y="4" fill="#ffffff" font-size="10" font-weight="700">4A. RELATIONAL (POSTGRESQL 15)</text>
+
+    <rect x="20" y="24" width="320" height="158" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="46" fill="#38bdf8" font-size="12" font-weight="700">ats_db (Port 5433:5432)</text>
+    <text x="34" y="68" fill="#cbd5e1" font-size="11">• users (Auth, Roles &amp; Profiles)</text>
+    <text x="34" y="88" fill="#cbd5e1" font-size="11">• job_postings (JDs &amp; Skills)</text>
+    <text x="34" y="108" fill="#cbd5e1" font-size="11">• resumes (Candidate metadata &amp; JSONB skills)</text>
+    <text x="34" y="128" fill="#cbd5e1" font-size="11">• screening_evaluations (Scores, citations)</text>
+    <text x="34" y="148" fill="#cbd5e1" font-size="11">• job_applications (Pipeline tracking stages)</text>
+    <text x="34" y="168" fill="#64748b" font-size="10">Administered via pgAdmin 4 (Port :5050)</text>
+  </g>
+
+  <!-- Box 3: Qdrant Vector Engine -->
+  <g transform="translate(820, 475)">
+    <rect width="340" height="200" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="20" y="-10" width="220" height="20" rx="5" fill="#f59e0b"/>
+    <text x="28" y="4" fill="#0f172a" font-size="10" font-weight="700">4B. VECTOR ENGINE (QDRANT)</text>
+
+    <rect x="20" y="24" width="300" height="158" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="34" y="46" fill="#fbbf24" font-size="12" font-weight="700">ats_qdrant_vector (Port 6335:6333)</text>
+    <text x="34" y="68" fill="#cbd5e1" font-size="11">• Collection: 'resumes'</text>
+    <text x="34" y="88" fill="#cbd5e1" font-size="11">• Distance Metric: Cosine</text>
+    <text x="34" y="108" fill="#cbd5e1" font-size="11">• HNSW Graph Indexing</text>
+    <text x="34" y="128" fill="#cbd5e1" font-size="11">• Sub-10ms Approximate Nearest Neighbor</text>
+    <text x="34" y="148" fill="#cbd5e1" font-size="11">• Semantic Duplicate Guard (&gt;= 92%)</text>
+    <text x="34" y="168" fill="#64748b" font-size="10">Web Dashboard at http://localhost:6335/dashboard</text>
+  </g>
+
+  <!-- ================= BOTTOM FOOTER BAR ================= -->
+  <g transform="translate(40, 700)">
+    <rect width="1120" height="70" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <circle cx="28" cy="35" r="10" fill="#3b82f6"/>
+    <text x="25" y="39" fill="#ffffff" font-size="11" font-weight="bold">i</text>
+    <text x="50" y="30" fill="#ffffff" font-size="12" font-weight="600">Containerized Deployment Environment:</text>
+    <text x="50" y="48" fill="#94a3b8" font-size="11">Single command startup: `docker compose up -d` or `./run.ps1` • Nginx (:80) • FastAPI (:8000) • PostgreSQL (:5433) • Qdrant (:6335) • pgAdmin (:5050)</text>
+    <text x="960" y="39" fill="#10b981" font-size="11" font-weight="700">● 5 / 5 SERVICES HEALTHY</text>
+  </g>
+</svg>

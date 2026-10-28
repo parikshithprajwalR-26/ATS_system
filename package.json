@@ -1,0 +1,13 @@
+{
+  "name": "ats-system",
+  "version": "1.0.0",
+  "description": "Automated Resume Screening ATS System",
+  "scripts": {
+    "dev": "powershell -ExecutionPolicy Bypass -File ./run.ps1",
+    "start": "powershell -ExecutionPolicy Bypass -File ./run.ps1",
+    "stop": "docker compose down",
+    "status": "docker compose ps",
+    "seed": "docker compose exec backend python init_db.py",
+    "logs": "docker compose logs -f backend"
+  }
+}
