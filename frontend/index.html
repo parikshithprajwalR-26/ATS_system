@@ -153,6 +153,42 @@
                             <textarea id="rec-job-desc" class="form-control" rows="3" placeholder="Paste custom job description text here..."></textarea>
                         </div>
 
+                        <div class="border rounded-3 p-3 mb-3 bg-light-subtle">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold mb-0 text-primary-blue"><i class="fa-solid fa-sliders me-2"></i>Scoring Weights</h6>
+                                <span id="weight-total-badge" class="badge bg-success-subtle text-success-emphasis">Total: 1.00</span>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Semantic</label>
+                                    <input id="weight-semantic" type="number" min="0" max="1" step="0.01" value="0.35" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Skill</label>
+                                    <input id="weight-skill" type="number" min="0" max="1" step="0.01" value="0.30" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Experience</label>
+                                    <input id="weight-experience" type="number" min="0" max="1" step="0.01" value="0.15" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Projects</label>
+                                    <input id="weight-projects" type="number" min="0" max="1" step="0.01" value="0.10" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Education</label>
+                                    <input id="weight-education" type="number" min="0" max="1" step="0.01" value="0.10" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <div class="d-flex gap-2 w-100">
+                                        <button type="button" id="reset-weight-config-btn" class="btn btn-outline-secondary btn-sm flex-fill">Reset</button>
+                                        <button type="button" id="validate-weight-config-btn" class="btn btn-outline-primary btn-sm flex-fill">Validate</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="weight-config-error" class="small text-danger mt-2 d-none"></div>
+                        </div>
+
                         <button type="submit" id="rec-screen-btn" class="btn-primary-gradient w-100 fw-bold py-2 mt-2">
                             <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Run Multi-Factor Screening & XAI
                         </button>

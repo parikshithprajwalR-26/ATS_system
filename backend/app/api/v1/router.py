@@ -1,4 +1,5 @@
 import datetime
+import json
 from typing import List, Optional
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,9 +30,42 @@ from app.core.qdrant import get_qdrant_client, COLLECTION_NAME
 
 api_router = APIRouter()
 
+
+def _parse_weight_config(raw_value: Optional[str], scoring_path: str = "five_factor") -> dict:
+    if not raw_value:
+        return screening_service.resolve_weight_config(scoring_path=scoring_path)
+    try:
+        payload = json.loads(raw_value)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid weight configuration JSON: {exc.msg}")
+    if isinstance(payload, dict) and "weights" in payload:
+        raw_weights = payload.get("weights", {})
+        scoring_path = payload.get("scoring_path", payload.get("path", scoring_path))
+    elif isinstance(payload, dict):
+        raw_weights = payload
+    else:
+        raise HTTPException(status_code=400, detail="Weight configuration must be a JSON object keyed by scoring factors.")
+    return screening_service.resolve_weight_config(scoring_path=scoring_path, weights=raw_weights)
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy", "service": "ATS ML & Screening API", "version": "3.0-Explainable"}
+
+@api_router.post("/screening/weights/validate")
+async def validate_screening_weights(payload: dict):
+    scoring_path = str((payload or {}).get("scoring_path") or (payload or {}).get("path") or "five_factor")
+    weights = (payload or {}).get("weights") or { }
+    try:
+        effective_weights = screening_service.resolve_weight_config(scoring_path=scoring_path, weights=weights)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {
+        "status": "success",
+        "scoring_path": scoring_path,
+        "effective_weights": effective_weights,
+        "total": round(sum(effective_weights.values()), 6)
+    }
 
 @api_router.post("/auth/signup", response_model=AuthResponse)
 async def auth_signup(user_in: UserSignUp, db: AsyncSession = Depends(get_db)):
@@ -524,6 +558,7 @@ async def sync_live_jobs(limit: int = 8, db: AsyncSession = Depends(get_db)):
 async def screen_candidate(
     resume_id: int = Form(...),
     job_id: int = Form(...),
+    weight_config: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db)
 ):
     res_query = await db.execute(select(Resume).where(Resume.id == resume_id))
@@ -536,6 +571,7 @@ async def screen_candidate(
         raise HTTPException(status_code=404, detail="Resume or Job Posting not found")
 
     ext_data = resume.extracted_data or {}
+    effective_weights = _parse_weight_config(weight_config, scoring_path="five_factor")
     eval_result = screening_service.evaluate_candidate(
         resume_id=resume.id,
         job_id=job.id,
@@ -554,7 +590,9 @@ async def screen_candidate(
         skill_evidence=ext_data.get("skill_evidence"),
         tampering_flags=ext_data.get("tampering_flags"),
         authenticity_score=ext_data.get("authenticity_score", 100.0),
-        resume_quality_score=ext_data.get("resume_quality_score", 80.0)
+        resume_quality_score=ext_data.get("resume_quality_score", 80.0),
+        weights=effective_weights,
+        scoring_path="five_factor"
     )
 
     db_eval = ScreeningEvaluation(
@@ -566,6 +604,12 @@ async def screen_candidate(
         semantic_similarity=eval_result["factor_breakdown"]["semantic_similarity"],
         skill_match_score=eval_result["factor_breakdown"]["skill_match_score"],
         experience_score=eval_result["factor_breakdown"]["experience_score"],
+        authenticity_score=eval_result.get("authenticity_score", 100.0),
+        integrity_risk_score=eval_result.get("integrity_risk_score", max(0.0, 100.0 - float(eval_result.get("authenticity_score", 100.0)))),
+        integrity_flags=ext_data.get("integrity_flags") or eval_result.get("integrity_flags") or [],
+        integrity_assessment=ext_data.get("integrity_assessment") or {"findings": []},
+        integrity_assessed_at=datetime.datetime.now(datetime.timezone.utc),
+        integrity_detector_version=(ext_data.get("integrity_assessment") or {}).get("detector_version") or "resume-integrity-v1",
         matched_skills=eval_result["matched_skills"],
         missing_skills=eval_result["missing_skills"],
         is_duplicate=eval_result["is_duplicate"],
@@ -588,6 +632,9 @@ async def screen_candidate(
         "evidence_citations": eval_result["evidence_citations"],
         "fairness_audit": eval_result["fairness_audit"],
         "is_duplicate": bool(eval_result["is_duplicate"]),
+        "authenticity_score": eval_result.get("authenticity_score"),
+        "integrity_risk_score": eval_result.get("integrity_risk_score"),
+        "effective_weights": eval_result.get("effective_weights"),
         "explanation": eval_result["explanation"]
     }
 
@@ -598,6 +645,7 @@ async def screen_candidate_upload(
     job_id: Optional[int] = Form(None),
     job_description: Optional[str] = Form(None),
     candidate_name: Optional[str] = Form(None),
+    weight_config: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db)
 ):
     raw_text = ""
@@ -647,6 +695,8 @@ async def screen_candidate_upload(
         await db.commit()
         await db.refresh(job)
 
+    effective_weights = _parse_weight_config(weight_config, scoring_path="five_factor")
+
     # Evaluate Candidate with full 6-factor decomposed report
     eval_result = screening_service.evaluate_candidate(
         resume_id=db_resume.id,
@@ -666,7 +716,9 @@ async def screen_candidate_upload(
         skill_evidence=parsed.get("skill_evidence", {}),
         tampering_flags=parsed.get("tampering_flags", []),
         authenticity_score=parsed.get("authenticity_score", 100.0),
-        resume_quality_score=parsed.get("resume_quality_score", 80.0)
+        resume_quality_score=parsed.get("resume_quality_score", 80.0),
+        weights=effective_weights,
+        scoring_path="five_factor"
     )
 
     db_eval = ScreeningEvaluation(
@@ -678,6 +730,12 @@ async def screen_candidate_upload(
         semantic_similarity=eval_result["factor_breakdown"]["semantic_similarity"],
         skill_match_score=eval_result["factor_breakdown"]["skill_match_score"],
         experience_score=eval_result["factor_breakdown"]["experience_score"],
+        authenticity_score=eval_result.get("authenticity_score", 100.0),
+        integrity_risk_score=eval_result.get("integrity_risk_score", max(0.0, 100.0 - float(eval_result.get("authenticity_score", 100.0)))),
+        integrity_flags=parsed.get("integrity_flags") or eval_result.get("integrity_flags") or [],
+        integrity_assessment=parsed.get("integrity_assessment") or {"findings": []},
+        integrity_assessed_at=datetime.datetime.now(datetime.timezone.utc),
+        integrity_detector_version=(parsed.get("integrity_assessment") or {}).get("detector_version") or "resume-integrity-v1",
         matched_skills=eval_result["matched_skills"],
         missing_skills=eval_result["missing_skills"],
         is_duplicate=eval_result["is_duplicate"],
@@ -740,6 +798,10 @@ async def screen_candidate_upload(
         "fairness_audit": eval_result.get("fairness_audit", {}),
         "is_duplicate": bool(eval_result["is_duplicate"]),
         "authenticity_score": eval_result.get("authenticity_score", 100.0),
+        "integrity_risk_score": eval_result.get("integrity_risk_score", max(0.0, 100.0 - float(eval_result.get("authenticity_score", 100.0)))),
+        "effective_weights": eval_result.get("effective_weights"),
+        "integrity_flags": parsed.get("integrity_flags") or [],
+        "integrity_assessment": parsed.get("integrity_assessment") or {"findings": []},
         "explanation": eval_result["explanation"],
         "parsed_candidate": parsed,
         "highlight_data": highlight_data,

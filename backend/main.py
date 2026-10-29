@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, ensure_screening_integrity_columns
 from app.core.qdrant import init_qdrant_collection
 from app.api.v1.router import api_router
 from models.generate_onnx import ensure_model_files
@@ -20,6 +20,7 @@ async def lifespan(app: FastAPI):
     # Initialize DB tables
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await ensure_screening_integrity_columns()
     logger.info("PostgreSQL database tables initialized.")
 
     # Initialize Qdrant Collection

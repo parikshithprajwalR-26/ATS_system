@@ -65,6 +65,12 @@ class ScreeningEvaluation(Base):
     semantic_similarity = Column(Float, nullable=False)
     skill_match_score = Column(Float, nullable=False)
     experience_score = Column(Float, nullable=False)
+    authenticity_score = Column(Float, nullable=True, default=100.0)
+    integrity_risk_score = Column(Float, nullable=True, default=0.0)
+    integrity_flags = Column(JSON, default=list)
+    integrity_assessment = Column(JSON, default=dict)
+    integrity_assessed_at = Column(DateTime, nullable=True)
+    integrity_detector_version = Column(String(64), nullable=True)
     
     matched_skills = Column(JSON, default=list)
     missing_skills = Column(JSON, default=list)

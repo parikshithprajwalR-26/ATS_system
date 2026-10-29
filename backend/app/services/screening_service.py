@@ -10,6 +10,20 @@ from app.services.resume_parser import resume_parser_service
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_THREE_FACTOR_WEIGHTS = {
+    "semantic": 0.40,
+    "skill": 0.35,
+    "experience": 0.25,
+}
+
+DEFAULT_FIVE_FACTOR_WEIGHTS = {
+    "semantic": 0.35,
+    "skill": 0.30,
+    "experience": 0.15,
+    "projects": 0.10,
+    "education": 0.10,
+}
+
 ACTION_VERBS = [
     "engineered", "architected", "developed", "deployed", "optimized", "scaled",
     "spearheaded", "designed", "implemented", "orchestrated", "refactored", "built",
@@ -17,6 +31,30 @@ ACTION_VERBS = [
 ]
 
 class ScreeningService:
+    @staticmethod
+    def resolve_weight_config(scoring_path: str = "five_factor", weights: Optional[Dict[str, float]] = None) -> Dict[str, float]:
+        defaults = DEFAULT_FIVE_FACTOR_WEIGHTS if scoring_path == "five_factor" else DEFAULT_THREE_FACTOR_WEIGHTS
+        if weights is None:
+            return dict(defaults)
+
+        if not isinstance(weights, dict):
+            raise ValueError("Weight configuration must be a dictionary of factor names to numeric values.")
+
+        effective = {}
+        for key, default_value in defaults.items():
+            raw_value = weights.get(key, default_value)
+            try:
+                numeric_value = float(raw_value)
+            except (TypeError, ValueError):
+                raise ValueError(f"Weight for '{key}' must be numeric.")
+            if not math.isfinite(numeric_value) or numeric_value < 0.0 or numeric_value > 1.0:
+                raise ValueError(f"Weight for '{key}' must be finite, non-negative, and between 0 and 1.")
+            effective[key] = numeric_value
+
+        total = sum(effective.values())
+        if abs(total - 1.0) > 1e-6:
+            raise ValueError(f"Weights for {scoring_path} scoring must sum to 1.0 within tolerance; received {total:.6f}.")
+        return effective
     def __init__(self):
         self.model = None
         self._init_model()
@@ -80,7 +118,9 @@ class ScreeningService:
         skill_evidence: Dict[str, str] = None,
         tampering_flags: List[str] = None,
         authenticity_score: float = 100.0,
-        resume_quality_score: float = 80.0
+        resume_quality_score: float = 80.0,
+        weights: Optional[Dict[str, float]] = None,
+        scoring_path: str = "five_factor"
     ) -> Dict[str, Any]:
         """
         Gap 2, 4, 5, 9: Transparent 6-Factor Decomposed Hybrid Matching
@@ -137,19 +177,13 @@ class ScreeningService:
             education_score = 75.0
 
         # 7. Weighted Composite Score
-        weights = {
-            "semantic": 0.35,
-            "skill": 0.30,
-            "experience": 0.15,
-            "projects": 0.10,
-            "education": 0.10
-        }
+        effective_weights = self.resolve_weight_config(scoring_path=scoring_path, weights=weights)
         raw_overall = (
-            weights["semantic"] * semantic_score +
-            weights["skill"] * skill_score +
-            weights["experience"] * exp_score +
-            weights["projects"] * project_score +
-            weights["education"] * education_score
+            effective_weights["semantic"] * semantic_score +
+            effective_weights["skill"] * skill_score +
+            effective_weights["experience"] * exp_score +
+            effective_weights.get("projects", 0.0) * project_score +
+            effective_weights.get("education", 0.0) * education_score
         )
 
         if tampering_flags and len(tampering_flags) > 0:
@@ -226,6 +260,7 @@ class ScreeningService:
         if missing_skills_list:
             explanation += f" Critical missing skill gaps: {', '.join(missing_skills_list)}."
 
+        integrity_risk_score = max(0.0, 100.0 - float(authenticity_score))
         return {
             "overall_score": overall_score,
             "factor_breakdown": {
@@ -234,7 +269,7 @@ class ScreeningService:
                 "experience_score": round(exp_score, 1),
                 "project_relevance_score": round(project_score, 1),
                 "education_score": round(education_score, 1),
-                "weights": weights
+                "weights": effective_weights
             },
             "resume_quality_score": resume_quality_score,
             "matched_skills": matched_skills_list,
@@ -243,6 +278,8 @@ class ScreeningService:
             "evidence_citations": evidence_citations,
             "is_duplicate": is_duplicate,
             "authenticity_score": authenticity_score,
+            "integrity_risk_score": round(integrity_risk_score, 1),
+            "effective_weights": effective_weights,
             "fairness_audit": {
                 "demographic_blind_delta": fairness_delta,
                 "bias_status": "FAIR (PII-Invariant)" if fairness_delta < 2.5 else "AUDITED"
@@ -315,11 +352,14 @@ class ScreeningService:
         candidate_skills: List[str],
         required_skills: List[str],
         experience_years: float,
-        min_experience_job: float
+        min_experience_job: float,
+        weights: Optional[Dict[str, float]] = None,
+        scoring_path: str = "three_factor"
     ) -> Dict[str, Any]:
         """Gap 10: Actionable Guidance & Skill Gap Diagnostic Assessment"""
         norm_cand = list(set([resume_parser_service.normalize_skill(s) for s in (candidate_skills or [])]))
         norm_req = list(set([resume_parser_service.normalize_skill(s) for s in (required_skills or [])]))
+        effective_weights = self.resolve_weight_config(scoring_path=scoring_path, weights=weights)
 
         r_emb = self.generate_embedding(resume_text)
         j_emb = self.generate_jd_weighted_embedding(job_description, norm_req)
@@ -333,7 +373,12 @@ class ScreeningService:
         skill_score = (len(matched) / len(req_set) * 100.0) if req_set else 80.0
 
         exp_score = min(100.0, (experience_years / (min_experience_job or 3.0)) * 100.0)
-        overall = round(0.40 * semantic_score + 0.35 * skill_score + 0.25 * exp_score, 1)
+        overall = round(
+            effective_weights["semantic"] * semantic_score +
+            effective_weights["skill"] * skill_score +
+            effective_weights["experience"] * exp_score,
+            1
+        )
 
         # Action verbs analysis
         text_lower = resume_text.lower()
@@ -381,6 +426,7 @@ class ScreeningService:
             "semantic_score": round(semantic_score, 1),
             "skill_score": round(skill_score, 1),
             "experience_score": round(exp_score, 1),
+            "effective_weights": effective_weights,
             "matched_skills": matched,
             "missing_skills": missing,
             "detected_action_verbs": found_verbs,

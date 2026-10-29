@@ -2,6 +2,80 @@ const API_BASE = '/api/v1';
 
 let latestEvalData = null;
 
+const DEFAULT_WEIGHT_CONFIG = {
+    semantic: 0.35,
+    skill: 0.30,
+    experience: 0.15,
+    projects: 0.10,
+    education: 0.10
+};
+
+function getWeightConfigFromInputs() {
+    return {
+        semantic: parseFloat(document.getElementById('weight-semantic')?.value || DEFAULT_WEIGHT_CONFIG.semantic),
+        skill: parseFloat(document.getElementById('weight-skill')?.value || DEFAULT_WEIGHT_CONFIG.skill),
+        experience: parseFloat(document.getElementById('weight-experience')?.value || DEFAULT_WEIGHT_CONFIG.experience),
+        projects: parseFloat(document.getElementById('weight-projects')?.value || DEFAULT_WEIGHT_CONFIG.projects),
+        education: parseFloat(document.getElementById('weight-education')?.value || DEFAULT_WEIGHT_CONFIG.education)
+    };
+}
+
+function resetWeightInputs() {
+    const defaults = DEFAULT_WEIGHT_CONFIG;
+    Object.entries(defaults).forEach(([key, value]) => {
+        const input = document.getElementById(`weight-${key}`);
+        if (input) input.value = value.toFixed(2);
+    });
+    updateWeightSummary();
+}
+
+function updateWeightSummary() {
+    const total = Object.values(getWeightConfigFromInputs()).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
+    const badge = document.getElementById('weight-total-badge');
+    if (badge) badge.textContent = `Total: ${total.toFixed(2)}`;
+    badge?.classList.toggle('bg-success-subtle', Math.abs(total - 1) < 0.01);
+    badge?.classList.toggle('bg-warning-subtle', !(Math.abs(total - 1) < 0.01));
+    const errorEl = document.getElementById('weight-config-error');
+    if (errorEl) {
+        if (!Number.isFinite(total) || Math.abs(total - 1) > 0.01) {
+            errorEl.textContent = 'Weights must total 1.00 before screening.';
+            errorEl.classList.remove('d-none');
+        } else {
+            errorEl.textContent = '';
+            errorEl.classList.add('d-none');
+        }
+    }
+}
+
+async function validateWeightConfig() {
+    const weights = getWeightConfigFromInputs();
+    const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+    if (!Number.isFinite(total) || Math.abs(total - 1) > 0.01) {
+        updateWeightSummary();
+        return null;
+    }
+    try {
+        const res = await fetch(`${API_BASE}/screening/weights/validate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scoring_path: 'five_factor', weights })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.detail || 'Invalid screening weights');
+        }
+        updateWeightSummary();
+        return data.effective_weights || weights;
+    } catch (err) {
+        const errorEl = document.getElementById('weight-config-error');
+        if (errorEl) {
+            errorEl.textContent = err.message;
+            errorEl.classList.remove('d-none');
+        }
+        return null;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     await fetchDashboardStats();
     await loadJobsDropdown();
@@ -14,7 +88,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupHumanDecisionHandler();
     setupBenchmarkModal();
     setupClearScreenings();
+    bindWeightControls();
+    resetWeightInputs();
 });
+
+function bindWeightControls() {
+    const inputs = ['weight-semantic', 'weight-skill', 'weight-experience', 'weight-projects', 'weight-education'];
+    inputs.forEach(id => {
+        const input = document.getElementById(id);
+        if (input) input.addEventListener('input', updateWeightSummary);
+    });
+    const resetBtn = document.getElementById('reset-weight-config-btn');
+    if (resetBtn) resetBtn.addEventListener('click', resetWeightInputs);
+    const validateBtn = document.getElementById('validate-weight-config-btn');
+    if (validateBtn) validateBtn.addEventListener('click', async () => { await validateWeightConfig(); });
+}
 
 /* ==========================================================================
    RANK CANDIDATES BY JOB DESCRIPTION
@@ -190,11 +278,19 @@ function setupScreenerForm() {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Analyzing Multi-Factor Vector Match...';
 
         try {
+            const effectiveWeights = await validateWeightConfig();
+            if (!effectiveWeights) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles me-2"></i> Run Multi-Factor Screening & XAI';
+                return;
+            }
+
             const formData = new FormData();
             if (fileInput.files[0]) formData.append('file', fileInput.files[0]);
             if (textInput.value.trim()) formData.append('resume_text', textInput.value.trim());
             if (jobSelect.value) formData.append('job_id', jobSelect.value);
             if (jobDescInput.value.trim()) formData.append('job_description', jobDescInput.value.trim());
+            formData.append('weight_config', JSON.stringify({ scoring_path: 'five_factor', weights: effectiveWeights }));
 
             const res = await fetch(`${API_BASE}/screen-upload`, {
                 method: 'POST',

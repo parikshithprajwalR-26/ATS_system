@@ -1,8 +1,14 @@
 import re
 import logging
+import unicodedata
+from datetime import datetime, timezone
+from collections import Counter
 from typing import Dict, Any, List, Tuple
 
 logger = logging.getLogger(__name__)
+
+INTEGRITY_RULE_VERSION = "resume-integrity-v1"
+ZERO_WIDTH_CHARACTERS = {"\u200b", "\u200c", "\u200d", "\ufeff"}
 
 # Standard skill normalization dictionary (Gap 3: Skill Taxonomy & Normalization)
 SKILL_SYNONYMS = {
@@ -94,7 +100,8 @@ DEGREE_LEVELS = {
 }
 
 ADVERSARIAL_INJECTION_PATTERNS = [
-    r"ignore\s+(?:all\s+|previous\s+)?instructions",
+    r"ignore\s+(?:all\s+)?(?:previous\s+)?instructions",
+    r"ignore\s+(?:all\s+|previous\s+|prior\s+)?instructions",
     r"system\s+directive",
     r"rate\s+(?:this\s+candidate\s+)?(?:100%|maximum|perfect)",
     r"give\s+(?:this\s+candidate\s+)?(?:highest\s+score|100)",
@@ -151,7 +158,10 @@ class ResumeParserService:
     def parse_resume(self, text: str) -> Dict[str, Any]:
         """Gap 8: Structured Resume Information Extraction Pipeline"""
         text = (text or "").replace('\x00', '')
-        tampering_flags, authenticity_score = self.detect_adversarial_tampering(text)
+        integrity_assessment = self.assess_resume_integrity(text)
+        tampering_flags = integrity_assessment["tampering_flags"]
+        authenticity_score = integrity_assessment["authenticity_score"]
+        integrity_risk_score = integrity_assessment["integrity_risk_score"]
 
         email = self._extract_email(text)
         name = self._extract_name(text)
@@ -176,7 +186,10 @@ class ResumeParserService:
             "resume_quality_breakdown": quality_breakdown,
             "anonymized_text": anonymized_text,
             "tampering_flags": tampering_flags,
-            "authenticity_score": authenticity_score
+            "authenticity_score": authenticity_score,
+            "integrity_risk_score": integrity_risk_score,
+            "integrity_assessment": integrity_assessment,
+            "integrity_flags": integrity_assessment.get("flags", [])
         }
         return self._clean_null_bytes(result)
 
@@ -333,30 +346,108 @@ class ResumeParserService:
                 pass
         return 3.0
 
-    def detect_adversarial_tampering(self, text: str) -> Tuple[List[str], float]:
-        tampering_flags = []
-        authenticity_score = 100.0
+    def _sanitize_for_evidence(self, text: str, max_chars: int = 180) -> str:
+        if not text:
+            return ""
+        normalized = unicodedata.normalize("NFKC", text)
+        normalized = normalized.replace("\x00", "")
+        normalized = "".join(ch for ch in normalized if ch not in ZERO_WIDTH_CHARACTERS)
+        normalized = re.sub(r"\s+", " ", normalized).strip()
+        return normalized[:max_chars]
+
+    def assess_resume_integrity(self, text: str) -> Dict[str, Any]:
+        """Return a structured integrity assessment without exposing raw resume text in logs."""
+        clean_text = (text or "").replace("\x00", "")
+        normalized_text = unicodedata.normalize("NFKC", clean_text)
+        findings: List[Dict[str, Any]] = []
+        risk_score = 0.0
+        stop_words = {"with", "experience", "development", "project", "using", "the", "and", "for", "this", "that", "from", "into", "resume", "candidate", "skills"}
+
+        def add_finding(rule: str, severity: str, reason: str, evidence: str, score_impact: float) -> None:
+            nonlocal risk_score
+            excerpt = self._sanitize_for_evidence(evidence or normalized_text, max_chars=180)
+            findings.append({
+                "flag": rule,
+                "severity": severity,
+                "reason": reason,
+                "evidence": excerpt,
+                "rule": rule,
+                "detector": rule,
+                "score_impact": round(score_impact, 1)
+            })
+            risk_score = min(100.0, risk_score + score_impact)
 
         for pattern in ADVERSARIAL_INJECTION_PATTERNS:
-            if re.search(pattern, text, re.IGNORECASE):
-                tampering_flags.append(f"Prompt injection signature detected: '{pattern}'")
-                authenticity_score -= 40.0
+            match = re.search(pattern, normalized_text, re.IGNORECASE)
+            if match:
+                excerpt = normalized_text[max(0, match.start() - 30): match.end() + 80]
+                add_finding(
+                    "instruction_like_text",
+                    "high",
+                    "Suspicious instruction-like language was detected; this is an integrity signal, not proof of fraud.",
+                    excerpt,
+                    25.0
+                )
 
-        words = [w.lower() for w in re.findall(r'\b\w+\b', text)]
+        hidden_patterns = [
+            (r"font-size\s*:\s*0(?:px)?", "Hidden or zero-sized font styling detected."),
+            (r"display\s*:\s*none", "Hidden content styling detected."),
+            (r"visibility\s*:\s*hidden", "Visibility-hidden content detected."),
+            (r"opacity\s*:\s*0(?:\.\d+)?", "Transparent text styling detected.")
+        ]
+        for pattern, reason in hidden_patterns:
+            match = re.search(pattern, normalized_text, re.IGNORECASE)
+            if match:
+                excerpt = normalized_text[max(0, match.start() - 30): match.end() + 60]
+                add_finding(
+                    "hidden_formatting",
+                    "medium",
+                    reason,
+                    excerpt,
+                    12.0
+                )
+
+        zero_width_matches = sorted(set(ch for ch in normalized_text if ch in ZERO_WIDTH_CHARACTERS))
+        if zero_width_matches:
+            add_finding(
+                "zero_width_unicode",
+                "high",
+                "Zero-width Unicode characters were present in the extracted text, which can hide or obfuscate content.",
+                "".join(zero_width_matches),
+                20.0
+            )
+
+        words = [w.lower() for w in re.findall(r"[a-zA-Z0-9']+", normalized_text)]
         if words:
-            from collections import Counter
             counts = Counter(words)
             for word, freq in counts.items():
-                if len(word) > 3 and freq > 25 and word not in ["with", "experience", "development", "project", "using"]:
-                    tampering_flags.append(f"Abnormal keyword repetition: '{word}' repeated {freq} times.")
-                    authenticity_score -= 15.0
+                if len(word) > 3 and freq > 8 and word not in stop_words:
+                    add_finding(
+                        "keyword_stuffing",
+                        "medium",
+                        f"The word '{word}' repeats {freq} times, a pattern consistent with keyword stuffing or template repetition.",
+                        word,
+                        10.0
+                    )
+                    break
 
-        if re.search(r'[\u200B-\u200D\uFEFF]', text):
-            tampering_flags.append("Zero-width hidden unicode characters detected.")
-            authenticity_score -= 25.0
+        tampering_flags = [entry["flag"] for entry in findings]
+        authenticity_score = max(0.0, min(100.0, 100.0 - risk_score))
+        integrity_risk_score = max(0.0, min(100.0, risk_score))
+        return {
+            "flags": tampering_flags,
+            "tampering_flags": tampering_flags,
+            "findings": findings,
+            "integrity_risk_score": round(integrity_risk_score, 1),
+            "authenticity_score": round(authenticity_score, 1),
+            "detector_version": INTEGRITY_RULE_VERSION,
+            "assessed_at": datetime.now(timezone.utc).isoformat(),
+            "version": INTEGRITY_RULE_VERSION
+        }
 
-        authenticity_score = max(0.0, min(100.0, authenticity_score))
-        return tampering_flags, round(authenticity_score, 1)
+    def detect_adversarial_tampering(self, text: str) -> Tuple[List[str], float]:
+        assessment = self.assess_resume_integrity(text)
+        return assessment["tampering_flags"], round(assessment["authenticity_score"], 1)
 
     def anonymize_text(self, text: str, name: str, email: str) -> str:
         """Gap 11: Remove PII (Names, Contact, Demographic markers) for Blind Matching & Fairness"""

@@ -9,7 +9,7 @@ backend_dir = os.path.join(current_dir, "backend") if os.path.exists(os.path.joi
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.database import engine, Base, AsyncSessionLocal
+from app.core.database import engine, Base, AsyncSessionLocal, ensure_screening_integrity_columns
 from app.core.qdrant import init_qdrant_collection
 from app.models.db_models import User, JobPosting, Resume, ScreeningEvaluation, JobApplication
 from app.services.auth_service import hash_password
@@ -102,7 +102,10 @@ async def initialize_system():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
-        logger.info("Step 3: Initializing Qdrant vector database collection...")
+        logger.info("Step 3: Ensuring integrity columns exist on screening_evaluations...")
+        await ensure_screening_integrity_columns()
+
+        logger.info("Step 4: Initializing Qdrant vector database collection...")
         try:
             init_qdrant_collection()
         except Exception as q_err:
