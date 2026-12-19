@@ -63,3 +63,11 @@ scratch/
 *.tmp
 temp/
 
+# Test & Coverage Artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+tests_reports/*.xml
+tests_reports/*.json
+tests_reports/*.html
+

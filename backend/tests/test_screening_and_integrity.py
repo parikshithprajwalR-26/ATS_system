@@ -63,10 +63,10 @@ def test_integrity_assessment_is_structured_and_persists():
         assert stored.integrity_detector_version == assessment["detector_version"]
 
 
-def test_custom_weights_change_the_score_for_different_factor_values():
+def test_custom_weights_change_the_score_for_different_factor_values(isolate_qdrant_collection):
     screening_service.model = None
     baseline = screening_service.evaluate_candidate(
-        resume_id=11,
+        resume_id=990011,
         job_id=22,
         candidate_name="Test Candidate",
         job_title="Senior Backend Engineer",
@@ -83,7 +83,7 @@ def test_custom_weights_change_the_score_for_different_factor_values():
     )
 
     tuned = screening_service.evaluate_candidate(
-        resume_id=12,
+        resume_id=990012,
         job_id=22,
         candidate_name="Test Candidate",
         job_title="Senior Backend Engineer",
