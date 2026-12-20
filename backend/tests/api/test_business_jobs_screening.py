@@ -214,12 +214,14 @@ class TestScreeningUploadAndOptimizeEndpoints:
             assert "Python" in r.json()["raw_text"]
         assert not os.path.exists("passwd")
 
+    @pytest.mark.slow
     async def test_resumes_upload_10mb_accepted_char_def_050(self, client):
         # Use whitespace padding to measure the missing size limit without triggering _extract_email ReDoS (DEF-058)
         big = b"Python backend engineer.\n" + b" " * (10 * 1024 * 1024 - 25)
         r = await client.post("/api/v1/resumes/upload", files={"file": ("huge.txt", big, "text/plain")})
         assert r.status_code == 200
 
+    @pytest.mark.slow
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-050: 10 MB upload accepted with no size limit (expected 413 or 400)")
     async def test_spec_resumes_upload_rejects_10mb_file(self, client):
         big = b"Python backend engineer.\n" + b" " * (10 * 1024 * 1024 - 25)
