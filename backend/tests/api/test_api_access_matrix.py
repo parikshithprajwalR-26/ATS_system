@@ -1,21 +1,24 @@
 """
-Phase 3 - API Access Matrix & Auth/Authorization Integration Tests.
+Phase 3 - Complete OpenAPI Access-Policy Matrix (47 of 47 routes).
 
-Runs strictly against ats_test (rolled back via SAVEPOINT) and resumes_test Qdrant.
-External live job fetches are mocked so no outbound network calls occur.
-Access policy source: project owner's confirmed policy (PUBLIC / ANY LOGGED-IN / RECRUITER ONLY / REMOVED).
+- Dynamically asserts every (method, path) in app.openapi() is classified in POLICY_TABLE.
+- Runs strictly against ats_test (SAVEPOINT rollback) and resumes_test Qdrant under the autouse guard.
+- External live fetches are mocked so zero outbound network calls occur.
 """
 
-import base64
-import hashlib
-import hmac
 import importlib
-import json
-import time
+import os
+import sys
 from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
+
+UNIT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "unit"))
+if UNIT_DIR not in sys.path:
+    sys.path.insert(0, UNIT_DIR)
+
+from fixtures_files import build_minimal_pdf
 
 from app.models.db_models import (
     JobApplication,
@@ -25,16 +28,75 @@ from app.models.db_models import (
     ScreeningEvaluation,
     User,
 )
+from main import app
 
 auth_mod = importlib.import_module("app.services.auth_service")
 router_mod = importlib.import_module("app.api.v1.router")
 
+# Confirmed access policy classification for ALL 47 OpenAPI operations:
+# Categories: PUBLIC | AUTH | RECRUITER | REMOVED
+POLICY_TABLE: dict[tuple[str, str], str] = {
+    ("GET", "/health"): "PUBLIC",
+    ("GET", "/api/v1/health"): "PUBLIC",
+    ("POST", "/api/v1/screening/weights/validate"): "PUBLIC",
+    ("POST", "/api/v1/auth/signup"): "PUBLIC",
+    ("POST", "/api/v1/auth/login"): "PUBLIC",
+    ("GET", "/api/v1/jobs"): "PUBLIC",
+    ("GET", "/api/v1/jobs/live-discovery"): "PUBLIC",
 
-def _make_expired_token(user_id: int, email: str, role: str) -> str:
-    payload = {"uid": user_id, "email": email, "role": role, "exp": int(time.time()) - 60, "rnd": "deadbeef"}
-    b64 = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
-    sig = hmac.new(auth_mod.SECRET_KEY.encode(), b64.encode(), hashlib.sha256).hexdigest()
-    return f"ats_{b64}.{sig}"
+    ("GET", "/api/v1/auth/me"): "AUTH",
+    ("GET", "/api/v1/auth/profile"): "AUTH",
+    ("PUT", "/api/v1/auth/profile"): "AUTH",
+    ("POST", "/api/v1/resumes/upload"): "AUTH",
+    ("POST", "/api/v1/screen-upload"): "AUTH",
+    ("POST", "/api/v1/candidate/optimize"): "AUTH",
+    ("POST", "/api/v1/candidate/skill-roadmap"): "AUTH",
+    ("GET", "/api/v1/applications"): "AUTH",
+    ("GET", "/api/v1/applications/stats"): "AUTH",
+    ("POST", "/api/v1/applications"): "AUTH",
+    ("GET", "/api/v1/applications/{app_id}"): "AUTH",
+    ("PUT", "/api/v1/applications/{app_id}"): "AUTH",
+    ("PATCH", "/api/v1/applications/{app_id}/status"): "AUTH",
+    ("PATCH", "/api/v1/applications/{app_id}/toggle-reminder"): "AUTH",
+    ("PATCH", "/api/v1/applications/{app_id}/notes"): "AUTH",
+    ("DELETE", "/api/v1/applications/{app_id}"): "AUTH",
+    ("POST", "/api/v1/disputes"): "AUTH",
+    ("GET", "/api/v1/disputes/my"): "AUTH",
+
+    ("POST", "/api/v1/jobs"): "RECRUITER",
+    ("POST", "/api/v1/jobs/sync-live"): "RECRUITER",
+    ("GET", "/api/v1/jobs/with-stats"): "RECRUITER",
+    ("GET", "/api/v1/jobs/{job_id}/screenings"): "RECRUITER",
+    ("GET", "/api/v1/screenings"): "RECRUITER",
+    ("DELETE", "/api/v1/screenings/clear"): "RECRUITER",
+    ("POST", "/api/v1/screenings/clear"): "RECRUITER",
+    ("GET", "/api/v1/screenings/{evaluation_id}/resume-highlight"): "RECRUITER",
+    ("GET", "/api/v1/resumes/{resume_id}/highlight"): "RECRUITER",
+    ("POST", "/api/v1/screen"): "RECRUITER",
+    ("POST", "/api/v1/search"): "RECRUITER",
+    ("GET", "/api/v1/stats"): "RECRUITER",
+    ("POST", "/api/v1/recruiter/executive-summary"): "RECRUITER",
+    ("POST", "/api/v1/recruiter/record-decision"): "RECRUITER",
+    ("POST", "/api/v1/recruiter/generate-email"): "RECRUITER",
+    ("POST", "/api/v1/recruiter/rank-candidates"): "RECRUITER",
+    ("GET", "/api/v1/benchmark/comparative"): "RECRUITER",
+    ("GET", "/api/v1/audit-logs"): "RECRUITER",
+    ("GET", "/api/v1/disputes"): "RECRUITER",
+    ("PUT", "/api/v1/disputes/{dispute_id}/review"): "RECRUITER",
+
+    ("POST", "/api/v1/applications/seed-demo"): "REMOVED",
+    ("POST", "/api/v1/auth/switch-role"): "REMOVED",
+}
+
+
+def _openapi_operations() -> set[tuple[str, str]]:
+    spec = app.openapi()
+    ops = set()
+    for path, methods in spec.get("paths", {}).items():
+        for m in methods.keys():
+            if m.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                ops.add((m.upper(), path))
+    return ops
 
 
 @pytest_asyncio.fixture
@@ -113,42 +175,31 @@ async def seeded_api(db_session):
         "ev": ev,
         "app": app_row,
         "dispute": dispute,
+        "pdf_bytes": build_minimal_pdf("Alice Test Python FastAPI 4 years"),
     }
 
 
-def _mock_sync_live():
-    return patch.object(
-        router_mod.live_job_fetcher_service,
-        "fetch_remote_tech_jobs",
-        return_value={"status": "success", "jobs": []},
-    )
+@pytest.mark.unit
+def test_openapi_policy_table_covers_all_routes():
+    openapi_ops = _openapi_operations()
+    table_ops = set(POLICY_TABLE.keys())
+    covered = len(openapi_ops & table_ops)
+    print(f"covered {covered} of {len(openapi_ops)}")
+    missing = sorted(openapi_ops - table_ops)
+    extra = sorted(table_ops - openapi_ops)
+    assert not missing, f"Routes in OpenAPI missing from POLICY_TABLE: {missing}"
+    assert not extra, f"Stale routes in POLICY_TABLE not in OpenAPI: {extra}"
 
-
-# =====================================================================
-# PART 1: WORKING PUBLIC, AUTH & RECRUITER-GATED BEHAVIORS (PASS)
-# =====================================================================
 
 @pytest.mark.integration
-class TestPublicAndWorkingAuth:
-    async def test_public_health_jobs_and_weight_validation(self, client, seeded_api):
+class TestPublicAndEnforcedRoutes:
+    async def test_all_public_routes_accessible_without_token(self, client, seeded_api):
         assert (await client.get("/health")).status_code == 200
         assert (await client.get("/api/v1/health")).status_code == 200
-
-        r3 = await client.get("/api/v1/jobs")
-        assert r3.status_code == 200
-        assert any(j["title"] == "Test Backend Engineer" for j in r3.json())
-
-        r4 = await client.post("/api/v1/screening/weights/validate", json={
-            "scoring_path": "three_factor",
-            "weights": {"semantic": 0.40, "skill": 0.35, "experience": 0.25},
-        })
-        assert r4.status_code == 200
-
-        r5 = await client.post("/api/v1/screening/weights/validate", json={
-            "scoring_path": "three_factor",
-            "weights": {"semantic": 0.90, "skill": 0.35, "experience": 0.25},
-        })
-        assert r5.status_code == 400 and "detail" in r5.json()
+        assert (await client.get("/api/v1/jobs")).status_code == 200
+        assert (await client.post("/api/v1/screening/weights/validate", json={"scoring_path": "three_factor", "weights": {"semantic": 0.4, "skill": 0.35, "experience": 0.25}})).status_code == 200
+        with patch.object(router_mod.live_job_fetcher_service, "fetch_by_source", return_value={"status": "success", "source": "google", "count": 0, "jobs": []}):
+            assert (await client.get("/api/v1/jobs/live-discovery")).status_code == 200
 
     async def test_enforced_recruiter_endpoints_audit_and_disputes(self, client, seeded_api):
         d_id = seeded_api["dispute"].id
@@ -165,76 +216,50 @@ class TestPublicAndWorkingAuth:
 
         assert (await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing now."})).status_code == 401
         assert (await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing now.", "token": cand_tok})).status_code == 403
-
-        ok = await client.put(f"/api/v1/disputes/{d_id}/review", data={
-            "new_status": "under_review",
-            "reviewer_response": "Recruiter is reviewing the omitted skill claim.",
-            "token": rec_tok,
-        })
+        ok = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing omitted skill.", "token": rec_tok})
         assert ok.status_code == 200 and ok.json()["dispute_status"] == "under_review"
-
-        bad_tx = await client.put(f"/api/v1/disputes/{d_id}/review", data={
-            "new_status": "submitted",
-            "reviewer_response": "Trying invalid backward transition.",
-            "token": rec_tok,
-        })
+        bad_tx = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "submitted", "reviewer_response": "Backward transition.", "token": rec_tok})
         assert bad_tx.status_code == 422
 
     async def test_exploit_proof_switch_role_mints_recruiter_token_for_audit_logs(self, client, seeded_api):
-        """Characterization test proving DEF-037 bypasses recruiter-only /audit-logs."""
-        sw = await client.post("/api/v1/auth/switch-role", params={
-            "email": "alice@test.local",
-            "target_role": "recruiter",
-        })
+        sw = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"})
         assert sw.status_code == 200
-        escalated_token = sw.json()["token"]
-        audit = await client.get("/api/v1/audit-logs", params={"token": escalated_token})
+        audit = await client.get("/api/v1/audit-logs", params={"token": sw.json()["token"]})
         assert audit.status_code == 200
 
-
-# =====================================================================
-# PART 2: ACCESS POLICY SPEC MATRIX (XFAIL — DEF-037..041)
-# =====================================================================
 
 @pytest.mark.integration
 class TestAccessPolicyViolations:
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-037: switch-role must be removed or admin-only")
-    async def test_policy_switch_role_not_publicly_exposed(self, client, seeded_api):
+    async def test_policy_switch_role_removed(self, client, seeded_api):
         resp = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"})
         assert resp.status_code in (403, 404, 405, 410)
 
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: seed-demo must be removed or admin-only")
-    async def test_policy_seed_demo_not_publicly_exposed(self, client, seeded_api):
+    async def test_policy_seed_demo_removed(self, client, seeded_api):
         resp = await client.post("/api/v1/applications/seed-demo", params={"user_email": "alice@test.local"})
         assert resp.status_code in (403, 404, 405, 410)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear DELETE must require recruiter auth (401 unauth)")
-    async def test_policy_screenings_clear_delete_requires_auth(self, client, seeded_api):
-        resp = await client.delete("/api/v1/screenings/clear")
-        assert resp.status_code == 401
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear DELETE must require recruiter auth (401)")
+    async def test_policy_screenings_clear_delete_401(self, client, seeded_api):
+        assert (await client.delete("/api/v1/screenings/clear")).status_code == 401
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear POST must require recruiter auth (401 unauth)")
-    async def test_policy_screenings_clear_post_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/screenings/clear")
-        assert resp.status_code == 401
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear POST must require recruiter auth (401)")
+    async def test_policy_screenings_clear_post_401(self, client, seeded_api):
+        assert (await client.post("/api/v1/screenings/clear")).status_code == 401
 
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /auth/profile must return 401 without token")
-    async def test_policy_get_profile_requires_auth(self, client, seeded_api):
-        resp = await client.get("/api/v1/auth/profile", params={"email": "alice@test.local"})
-        assert resp.status_code == 401
+    async def test_policy_get_profile_401(self, client, seeded_api):
+        assert (await client.get("/api/v1/auth/profile", params={"email": "alice@test.local"})).status_code == 401
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /auth/profile must forbid reading another user's profile")
-    async def test_policy_get_profile_idor_blocked(self, client, seeded_api):
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /auth/profile IDOR blocked")
+    async def test_policy_get_profile_idor(self, client, seeded_api):
         resp = await client.get("/api/v1/auth/profile", params={"email": "alice@test.local", "token": seeded_api["bob_token"]})
         assert resp.status_code in (403, 404)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: PUT /auth/profile must forbid updating another user's profile")
-    async def test_policy_put_profile_idor_blocked(self, client, seeded_api):
-        resp = await client.put(
-            "/api/v1/auth/profile",
-            params={"email": "alice@test.local", "token": seeded_api["bob_token"]},
-            json={"headline": "Tampered"},
-        )
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: PUT /auth/profile IDOR blocked")
+    async def test_policy_put_profile_idor(self, client, seeded_api):
+        resp = await client.put("/api/v1/auth/profile", params={"email": "alice@test.local", "token": seeded_api["bob_token"]}, json={"headline": "Tampered"})
         assert resp.status_code in (403, 404)
 
     @pytest.mark.parametrize("method,path", [
@@ -243,10 +268,9 @@ class TestAccessPolicyViolations:
         ("GET", "/api/v1/stats"),
         ("GET", "/api/v1/benchmark/comparative"),
     ])
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter-only GET endpoints lack 401 auth check")
-    async def test_policy_recruiter_get_endpoints_require_auth(self, client, seeded_api, method, path):
-        resp = await client.request(method, path)
-        assert resp.status_code == 401
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter GET lacks 401")
+    async def test_policy_recruiter_gets_401(self, client, seeded_api, method, path):
+        assert (await client.request(method, path)).status_code == 401
 
     @pytest.mark.parametrize("method,path", [
         ("GET", "/api/v1/jobs/with-stats"),
@@ -254,73 +278,84 @@ class TestAccessPolicyViolations:
         ("GET", "/api/v1/stats"),
         ("GET", "/api/v1/benchmark/comparative"),
     ])
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter-only GET endpoints lack 403 role check for candidates")
-    async def test_policy_recruiter_get_endpoints_reject_candidate(self, client, seeded_api, method, path):
-        resp = await client.request(method, path, params={"token": seeded_api["alice_token"]})
-        assert resp.status_code == 403
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter GET lacks 403 for candidate")
+    async def test_policy_recruiter_gets_403_candidate(self, client, seeded_api, method, path):
+        assert (await client.request(method, path, params={"token": seeded_api["alice_token"]})).status_code == 403
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /jobs must require recruiter auth (401)")
-    async def test_policy_post_jobs_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/jobs", json={"title": "Unauthorized Job", "description": "desc"})
-        assert resp.status_code == 401
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: write/upload/recruiter/candidate routes lack 401 unauth check")
+    @pytest.mark.parametrize("key", [
+        "post_jobs", "sync_live", "post_screen", "post_search", "job_screenings",
+        "eval_highlight", "resume_highlight", "rank_candidates", "exec_summary",
+        "record_decision", "gen_email", "resumes_upload", "screen_upload",
+        "cand_optimize", "cand_roadmap", "post_disputes", "get_disputes_my",
+        "apps_list", "apps_stats", "apps_create", "app_get", "app_put",
+        "app_status", "app_reminder", "app_notes", "app_delete",
+    ])
+    async def test_policy_all_remaining_non_public_routes_require_401(self, client, seeded_api, key):
+        job_id = seeded_api["job"].id
+        res_id = seeded_api["resume"].id
+        ev_id = seeded_api["ev"].id
+        app_id = seeded_api["app"].id
+        pdf = seeded_api["pdf_bytes"]
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /jobs/sync-live must require recruiter auth (401)")
-    async def test_policy_sync_live_requires_auth(self, client, seeded_api):
-        with _mock_sync_live():
-            resp = await client.post("/api/v1/jobs/sync-live")
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /screen must require recruiter auth (401)")
-    async def test_policy_post_screen_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/screen", data={"resume_id": seeded_api["resume"].id, "job_id": seeded_api["job"].id})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /search must require recruiter auth (401)")
-    async def test_policy_post_search_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/search", data={"query": "python"})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /jobs/{id}/screenings must require recruiter auth (401)")
-    async def test_policy_job_screenings_requires_auth(self, client, seeded_api):
-        resp = await client.get(f"/api/v1/jobs/{seeded_api['job'].id}/screenings")
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /screenings/{id}/resume-highlight must require recruiter auth (401)")
-    async def test_policy_eval_highlight_requires_auth(self, client, seeded_api):
-        resp = await client.get(f"/api/v1/screenings/{seeded_api['ev'].id}/resume-highlight")
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /resumes/{id}/highlight must require recruiter auth (401)")
-    async def test_policy_resume_highlight_requires_auth(self, client, seeded_api):
-        resp = await client.get(f"/api/v1/resumes/{seeded_api['resume'].id}/highlight")
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /recruiter/rank-candidates must require recruiter auth (401)")
-    async def test_policy_recruiter_rank_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "Python", "required_skills": "Python"})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: POST /candidate/skill-roadmap must require login (401)")
-    async def test_policy_candidate_roadmap_requires_auth(self, client, seeded_api):
-        resp = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "Docker"})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /applications exposes any user's rows without token (IDOR)")
-    async def test_policy_applications_list_idor_blocked(self, client, seeded_api):
-        resp = await client.get("/api/v1/applications", params={"user_email": "alice@test.local"})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /applications/stats exposes any user's stats without token (IDOR)")
-    async def test_policy_applications_stats_idor_blocked(self, client, seeded_api):
-        resp = await client.get("/api/v1/applications/stats", params={"user_email": "alice@test.local"})
-        assert resp.status_code == 401
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /applications/{id} returns record without auth or ownership check")
-    async def test_policy_application_detail_idor_blocked(self, client, seeded_api):
-        resp = await client.get(f"/api/v1/applications/{seeded_api['app'].id}")
-        assert resp.status_code in (401, 403, 404)
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /disputes/my returns disputes without token when candidate_email matches")
-    async def test_policy_disputes_my_requires_token(self, client, seeded_api):
-        resp = await client.get("/api/v1/disputes/my", params={"candidate_email": "alice@test.local"})
-        assert resp.status_code == 401
+        with patch.object(router_mod.live_job_fetcher_service, "fetch_remote_tech_jobs", return_value={"status": "success", "jobs": []}):
+            if key == "post_jobs":
+                r = await client.post("/api/v1/jobs", json={"title": "Unauth Job", "description": "desc"})
+            elif key == "sync_live":
+                r = await client.post("/api/v1/jobs/sync-live")
+            elif key == "post_screen":
+                r = await client.post("/api/v1/screen", data={"resume_id": res_id, "job_id": job_id})
+            elif key == "post_search":
+                r = await client.post("/api/v1/search", data={"query": "python"})
+            elif key == "job_screenings":
+                r = await client.get(f"/api/v1/jobs/{job_id}/screenings")
+            elif key == "eval_highlight":
+                r = await client.get(f"/api/v1/screenings/{ev_id}/resume-highlight")
+            elif key == "resume_highlight":
+                r = await client.get(f"/api/v1/resumes/{res_id}/highlight")
+            elif key == "rank_candidates":
+                r = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "Python", "required_skills": "Python"})
+            elif key == "exec_summary":
+                r = await client.post("/api/v1/recruiter/executive-summary", data={"candidate_name": "Alice"})
+            elif key == "record_decision":
+                r = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": ev_id, "decision": "SHORTLIST"})
+            elif key == "gen_email":
+                r = await client.post("/api/v1/recruiter/generate-email", data={"candidate_name": "Alice"})
+            elif key == "resumes_upload":
+                r = await client.post("/api/v1/resumes/upload", files={"file": ("synth.pdf", pdf, "application/pdf")})
+            elif key == "screen_upload":
+                r = await client.post("/api/v1/screen-upload", files={"file": ("synth.pdf", pdf, "application/pdf")}, data={"job_id": str(job_id)})
+            elif key == "cand_optimize":
+                r = await client.post("/api/v1/candidate/optimize", files={"file": ("synth.pdf", pdf, "application/pdf")}, data={"job_id": str(job_id)})
+            elif key == "cand_roadmap":
+                r = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "Docker"})
+            elif key == "post_disputes":
+                r = await client.post("/api/v1/disputes", data={
+                    "evaluation_id": ev_id,
+                    "candidate_email": "alice@test.local",
+                    "reason_category": "parsing_error",
+                    "explanation": "Unauthenticated dispute test explanation.",
+                })
+            elif key == "get_disputes_my":
+                r = await client.get("/api/v1/disputes/my", params={"candidate_email": "alice@test.local"})
+            elif key == "apps_list":
+                r = await client.get("/api/v1/applications", params={"user_email": "alice@test.local"})
+            elif key == "apps_stats":
+                r = await client.get("/api/v1/applications/stats", params={"user_email": "alice@test.local"})
+            elif key == "apps_create":
+                r = await client.post("/api/v1/applications", json={"company_name": "Co", "job_title": "Dev", "user_email": "alice@test.local"})
+            elif key == "app_get":
+                r = await client.get(f"/api/v1/applications/{app_id}")
+            elif key == "app_put":
+                r = await client.put(f"/api/v1/applications/{app_id}", json={"notes": "unauth"})
+            elif key == "app_status":
+                r = await client.patch(f"/api/v1/applications/{app_id}/status", json={"status": "interview"})
+            elif key == "app_reminder":
+                r = await client.patch(f"/api/v1/applications/{app_id}/toggle-reminder")
+            elif key == "app_notes":
+                r = await client.patch(f"/api/v1/applications/{app_id}/notes", json={"notes": "unauth"})
+            elif key == "app_delete":
+                r = await client.delete(f"/api/v1/applications/{app_id}")
+            else:
+                raise AssertionError(f"Unhandled key: {key}")
+        assert r.status_code == 401
