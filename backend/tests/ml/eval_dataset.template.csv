@@ -1,0 +1,7 @@
+job_id,job_title,job_description,required_skills,resume_id,resume_text,relevance,label_status
+J1,Senior Python Backend Engineer,Build FastAPI and PostgreSQL microservices with Docker.,Python;FastAPI;PostgreSQL;Docker,R1,Senior backend engineer with 5 years in Python FastAPI PostgreSQL and Docker.,2,PLACEHOLDER - replace with your own
+J1,Senior Python Backend Engineer,Build FastAPI and PostgreSQL microservices with Docker.,Python;FastAPI;PostgreSQL;Docker,R2,Python developer using Django and SQLite with basic Docker knowledge.,1,PLACEHOLDER - replace with your own
+J1,Senior Python Backend Engineer,Build FastAPI and PostgreSQL microservices with Docker.,Python;FastAPI;PostgreSQL;Docker,R3,Frontend React and CSS designer with no backend experience.,0,PLACEHOLDER - replace with your own
+J2,NLP Engineer,Build transformer embeddings and spaCy extraction pipelines in PyTorch.,Python;PyTorch;NLP;spaCy,R4,ML engineer with 4 years PyTorch NLP transformers and spaCy pipelines.,2,PLACEHOLDER - replace with your own
+J2,NLP Engineer,Build transformer embeddings and spaCy extraction pipelines in PyTorch.,Python;PyTorch;NLP;spaCy,R5,Data analyst using Python pandas and SQL dashboards.,1,PLACEHOLDER - replace with your own
+J2,NLP Engineer,Build transformer embeddings and spaCy extraction pipelines in PyTorch.,Python;PyTorch;NLP;spaCy,R6,Warehouse logistics coordinator with Excel scheduling.,0,PLACEHOLDER - replace with your own
