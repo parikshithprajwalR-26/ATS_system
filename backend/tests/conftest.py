@@ -81,11 +81,19 @@ _GUARDED_WRITE_OR_SEARCH_METHODS = frozenset({
     "query_points",
     "create_payload_index",
     "delete_payload_index",
+    "create_collection",
+    "delete_collection",
+    "recreate_collection",
 })
 
 
+def _is_allowed_collection(col: str) -> bool:
+    """Only 'resumes_test' and 'resumes_test_*' collections may be written/searched/managed."""
+    return isinstance(col, str) and (col == TEST_COLLECTION or col.startswith(f"{TEST_COLLECTION}_"))
+
+
 class _GuardedQdrantClient:
-    """Wraps a real QdrantClient; records and blocks any write/search outside resumes_test."""
+    """Wraps a real QdrantClient; records and blocks any write/search outside resumes_test*."""
 
     def __init__(self, real_client, violations: list[str], call_log: list[tuple[str, str]]):
         self._real = real_client
@@ -108,8 +116,11 @@ class _GuardedQdrantClient:
             col = self._extract_collection_name(args, kwargs)
             if col is not None:
                 self._call_log.append((name, col))
-                if name in _GUARDED_WRITE_OR_SEARCH_METHODS and col != TEST_COLLECTION:
-                    msg = f"Qdrant isolation violation: {name}(collection_name={col!r}) != {TEST_COLLECTION!r}"
+                if name in _GUARDED_WRITE_OR_SEARCH_METHODS and not _is_allowed_collection(col):
+                    msg = (
+                        f"Qdrant isolation violation: {name}(collection_name={col!r}) "
+                        f"must equal {TEST_COLLECTION!r} or start with '{TEST_COLLECTION}_'"
+                    )
                     self._violations.append(msg)
                     raise RuntimeError(msg)
             return attr(*args, **kwargs)
@@ -185,9 +196,15 @@ def verify_real_resumes_count_unchanged():
 
     yield start_count
 
-    end_count = _raw_get_qdrant_client().get_collection("resumes").points_count
+    end_client = _raw_get_qdrant_client()
+    end_count = end_client.get_collection("resumes").points_count
+    end_collections = sorted(c.name for c in end_client.get_collections().collections)
     assert end_count == start_count, (
         f"Real Qdrant 'resumes' collection count changed during test run: {start_count} -> {end_count}"
+    )
+    extra_leftovers = [c for c in end_collections if c != "resumes" and c != TEST_COLLECTION]
+    assert not extra_leftovers, (
+        f"Leftover temporary Qdrant test collection(s) found at session end: {extra_leftovers}"
     )
 
 
@@ -224,6 +241,40 @@ def prod_job_postings_snapshot():
     assert end_count == start_count, (
         f"ats_db job_postings count changed during test session: {start_count} -> {end_count}"
     )
+
+
+@pytest.fixture
+def extra_qdrant_collection():
+    """Factory creating temporary resumes_test_<case> collections deleted at teardown."""
+    created: list[str] = []
+    client = _raw_get_qdrant_client()
+
+    def _create(suffix: str, size: int = qdrant_mod.VECTOR_SIZE, distance=Distance.COSINE) -> str:
+        name = f"{TEST_COLLECTION}_{suffix}"
+        assert _is_allowed_collection(name) and name != TEST_COLLECTION
+        existing = {c.name for c in client.get_collections().collections}
+        if name in existing:
+            client.delete_collection(collection_name=name)
+        client.create_collection(
+            collection_name=name,
+            vectors_config=VectorParams(size=size, distance=distance),
+        )
+        created.append(name)
+        return name
+
+    def _track(suffix: str) -> str:
+        """Track a resumes_test_<case> collection created by code under test for cleanup."""
+        name = f"{TEST_COLLECTION}_{suffix}"
+        assert _is_allowed_collection(name) and name != TEST_COLLECTION
+        created.append(name)
+        return name
+
+    yield {"create": _create, "track": _track, "client": client}
+
+    existing = {c.name for c in client.get_collections().collections}
+    for name in reversed(created):
+        if name in existing:
+            client.delete_collection(collection_name=name)
 
 
 @pytest.fixture(scope="session")

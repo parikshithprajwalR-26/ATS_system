@@ -176,3 +176,41 @@ def test_h_qdrant_guard_catches_and_fails_swallowed_write_to_resumes():
         )
     finally:
         shutil.rmtree(probe_dir, ignore_errors=True)
+
+
+@pytest.mark.unit
+def test_i_qdrant_guard_allows_resumes_test_prefix_and_rejects_resumes(request):
+    """Verify extended guard allows resumes_test and resumes_test_* only, rejecting 'resumes'."""
+    from unittest.mock import MagicMock
+
+    root_conftest_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "conftest.py"))
+    ct = next(
+        p for p in request.config.pluginmanager.get_plugins()
+        if getattr(p, "__file__", None) and os.path.abspath(p.__file__) == root_conftest_path
+    )
+
+    assert ct._is_allowed_collection("resumes_test") is True
+    assert ct._is_allowed_collection("resumes_test_dim128") is True
+    assert ct._is_allowed_collection("resumes") is False
+    assert ct._is_allowed_collection("resumes_prod") is False
+    assert ct._is_allowed_collection("resumes_testfoo") is False
+
+    fake_client = MagicMock()
+    violations = []
+    call_log = []
+    guarded = ct._GuardedQdrantClient(fake_client, violations, call_log)
+
+    # Allowed names succeed
+    guarded.upsert(collection_name="resumes_test", points=[])
+    guarded.upsert(collection_name="resumes_test_case1", points=[])
+    guarded.create_collection(collection_name="resumes_test_case2")
+    guarded.delete_collection(collection_name="resumes_test_case2")
+    assert violations == []
+
+    # Disallowed names raise RuntimeError and record violation
+    for bad_col in ("resumes", "resumes_prod", "resumes_testfoo"):
+        with pytest.raises(RuntimeError, match="Qdrant isolation violation"):
+            guarded.upsert(collection_name=bad_col, points=[])
+    with pytest.raises(RuntimeError, match="Qdrant isolation violation"):
+        guarded.delete_collection(collection_name="resumes")
+    assert len(violations) == 4
