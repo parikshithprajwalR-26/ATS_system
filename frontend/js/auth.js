@@ -112,10 +112,7 @@ async function apiLogin(email, password) {
     if (res.ok) {
         const data = await res.json();
         const sessionUser = {
-            id: data.user.id,
-            name: data.user.name,
-            email: data.user.email,
-            role: data.user.role,
+            ...data.user,
             token: data.token
         };
         setAuthUser(sessionUser);
@@ -156,10 +153,7 @@ async function apiSignUp(name, email, password, role) {
     if (res.ok) {
         const data = await res.json();
         const sessionUser = {
-            id: data.user.id,
-            name: data.user.name,
-            email: data.user.email,
-            role: data.user.role,
+            ...data.user,
             token: data.token
         };
         setAuthUser(sessionUser);

@@ -37,7 +37,7 @@
     }
 
     /**
-     * Resolves the active user email from localStorage
+     * Resolves the active user email strictly from localStorage (no fake fallback account)
      */
     function getActiveEmail() {
         try {
@@ -47,10 +47,29 @@
                 if (u && u.email) return u.email.trim().toLowerCase();
             }
         } catch (_) {}
-        // Fallback based on current page
-        const isCandidatePage = window.location.pathname.includes('candidate');
-        return isCandidatePage ? 'candidate@ats.ai' : 'recruiter@ats.ai';
+        return '';
     }
+
+    /**
+     * Persists the latest server profile into localStorage (preserving auth token)
+     * and updates navbar/drawer/open modal immediately.
+     */
+    function syncUserProfileCache(profile) {
+        if (!profile) return;
+        try {
+            const authRaw = localStorage.getItem('ats_auth_user');
+            const authObj = authRaw ? JSON.parse(authRaw) : {};
+            const merged = { ...authObj, ...profile };
+            if (authObj && authObj.token) merged.token = authObj.token;
+            localStorage.setItem('ats_auth_user', JSON.stringify(merged));
+        } catch (_) {}
+        syncNavbarAndDrawer(profile);
+        if (document.getElementById('userProfileModal')) {
+            renderProfile(profile);
+        }
+    }
+    window.syncUserProfileCache = syncUserProfileCache;
+    window.showProfileToast = showProfileToast;
 
     /**
      * Ensures the profile modal exists in DOM as a direct child of <body>
@@ -376,39 +395,37 @@
             } catch (_) {}
         }
 
-        // 2. Headline & Overview
+        // 2. Headline & Overview (display real logged-in user data; never fake placeholders)
         const headlineEl = document.getElementById('pm-view-headline');
         if (headlineEl) {
-            headlineEl.innerText = profile.headline || (isCandidate ? 'Software Engineer & Candidate' : 'Technical Recruiter & Talent Partner');
+            headlineEl.innerText = profile.headline || 'No headline set';
         }
 
         const companyEl = document.getElementById('pm-view-company');
         if (companyEl) {
-            companyEl.innerHTML = `<i class="fa-solid fa-building me-1 text-primary-blue"></i> ${escapeHtml(profile.company || (isCandidate ? 'Open to Opportunities' : 'TechCorp Talent'))}`;
+            companyEl.innerHTML = `<i class="fa-solid fa-building me-1 text-primary-blue"></i> ${escapeHtml(profile.company || 'Not set')}`;
         }
 
         const locEl = document.getElementById('pm-view-location');
         if (locEl) {
-            locEl.innerHTML = `<i class="fa-solid fa-location-dot me-1 text-danger"></i> ${escapeHtml(profile.location || 'San Francisco, CA')}`;
+            locEl.innerHTML = `<i class="fa-solid fa-location-dot me-1 text-danger"></i> ${escapeHtml(profile.location || 'Not set')}`;
         }
 
         const phoneEl = document.getElementById('pm-view-phone');
         if (phoneEl) {
-            phoneEl.innerHTML = `<i class="fa-solid fa-phone me-1 text-success"></i> ${escapeHtml(profile.phone || '+1 (555) 000-0000')}`;
+            phoneEl.innerHTML = `<i class="fa-solid fa-phone me-1 text-success"></i> ${escapeHtml(profile.phone || 'Not set')}`;
         }
 
         const expEl = document.getElementById('pm-view-exp');
         if (expEl) {
-            const yrs = profile.experience_years !== undefined ? profile.experience_years : (isCandidate ? 5.0 : 7.0);
+            const yrs = profile.experience_years != null ? profile.experience_years : 0;
             expEl.innerHTML = `<i class="fa-solid fa-briefcase me-1 text-warning"></i> ${yrs} Years Experience`;
         }
 
         // 3. Bio / Summary
         const bioEl = document.getElementById('pm-view-bio');
         if (bioEl) {
-            bioEl.innerText = profile.bio || (isCandidate 
-                ? 'Passionate engineer experienced with modern programming languages, cloud systems, and automated ATS screening optimization.'
-                : 'Talent Acquisition Partner focused on full-cycle technical recruiting, screening calibrations, and hiring top engineers.');
+            bioEl.innerText = profile.bio || 'No summary recorded yet. Click "Edit Profile" or upload a resume matching your name to populate it.';
         }
 
         // 4. Skills Tag Cloud
@@ -419,17 +436,17 @@
 
         const skillsContainer = document.getElementById('pm-view-skills-container');
         const skillsCount = document.getElementById('pm-skills-count');
-        const skillsList = profile.skills || (isCandidate 
-            ? ['Python', 'FastAPI', 'Docker', 'Kubernetes', 'PyTorch', 'PostgreSQL', 'AWS']
-            : ['Technical Sourcing', 'ATS Optimization', 'Executive Hiring', 'Pipeline Diversity']);
+        const skillsList = Array.isArray(profile.skills) ? profile.skills : [];
 
         if (skillsCount) skillsCount.innerText = `${skillsList.length} skills`;
         if (skillsContainer) {
-            skillsContainer.innerHTML = skillsList.map(skill => `
-                <span class="badge ${isCandidate ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'} py-1 px-2 fw-semibold">
-                    ${escapeHtml(skill)}
-                </span>
-            `).join('');
+            skillsContainer.innerHTML = skillsList.length
+                ? skillsList.map(skill => `
+                    <span class="badge ${isCandidate ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'} py-1 px-2 fw-semibold">
+                        ${escapeHtml(skill)}
+                    </span>
+                `).join('')
+                : '<span class="small text-secondary">No skills added yet. Upload a matching resume or click Edit Profile.</span>';
         }
 
         // 5. Links
@@ -474,18 +491,25 @@
 
         const skillsRaw = document.getElementById('pm-edit-skills')?.value || '';
         const skillsList = skillsRaw.split(',').map(s => s.trim()).filter(Boolean);
+        const expRaw = (document.getElementById('pm-edit-exp')?.value ?? '').trim();
+        const expParsed = expRaw === '' ? null : parseFloat(expRaw);
+        const nameVal = (document.getElementById('pm-edit-name')?.value || '').trim();
+        if (!nameVal) {
+            showProfileToast('Full Name cannot be empty.', 'danger');
+            return;
+        }
 
         const payload = {
-            name: document.getElementById('pm-edit-name')?.value.trim() || undefined,
-            headline: document.getElementById('pm-edit-headline')?.value.trim() || undefined,
-            company: document.getElementById('pm-edit-company')?.value.trim() || undefined,
-            location: document.getElementById('pm-edit-location')?.value.trim() || undefined,
-            phone: document.getElementById('pm-edit-phone')?.value.trim() || undefined,
-            experience_years: parseFloat(document.getElementById('pm-edit-exp')?.value) || 0.0,
-            bio: document.getElementById('pm-edit-bio')?.value.trim() || undefined,
+            name: nameVal,
+            headline: (document.getElementById('pm-edit-headline')?.value || '').trim(),
+            company: (document.getElementById('pm-edit-company')?.value || '').trim(),
+            location: (document.getElementById('pm-edit-location')?.value || '').trim(),
+            phone: (document.getElementById('pm-edit-phone')?.value || '').trim(),
+            experience_years: Number.isFinite(expParsed) ? expParsed : null,
+            bio: (document.getElementById('pm-edit-bio')?.value || '').trim(),
             skills: skillsList,
-            linkedin_url: document.getElementById('pm-edit-linkedin')?.value.trim() || undefined,
-            github_url: document.getElementById('pm-edit-github')?.value.trim() || undefined
+            linkedin_url: (document.getElementById('pm-edit-linkedin')?.value || '').trim(),
+            github_url: (document.getElementById('pm-edit-github')?.value || '').trim()
         };
 
         const saveBtn = document.getElementById('pm-btn-save-edit');
@@ -505,25 +529,12 @@
                 const data = await res.json();
                 const updated = data.profile;
 
-                // Sync with localStorage ats_auth_user
-                try {
-                    const authRaw = localStorage.getItem('ats_auth_user');
-                    if (authRaw) {
-                        const authObj = JSON.parse(authRaw);
-                        authObj.name = updated.name;
-                        authObj.headline = updated.headline;
-                        authObj.company = updated.company;
-                        localStorage.setItem('ats_auth_user', JSON.stringify(authObj));
-                    }
-                } catch (_) {}
-
-                // Sync UI
-                renderProfile(updated);
-                syncNavbarAndDrawer(updated);
+                syncUserProfileCache(updated);
                 toggleEditMode(false);
                 showProfileToast('Profile updated successfully!', 'success');
             } else {
-                showProfileToast('Failed to save profile changes.', 'danger');
+                const errData = await res.json().catch(() => ({}));
+                showProfileToast(errData.detail || 'Failed to save profile changes.', 'danger');
             }
         } catch (err) {
             showProfileToast('Error saving profile: ' + err.message, 'danger');
@@ -582,15 +593,19 @@
             }
         } catch (_) {}
 
-        // 2. Fetch live rich profile from API
+        // 2. Fetch live rich profile from API (always source of truth for logged-in user)
         try {
             const res = await authFetch('/api/v1/auth/profile');
             if (res.ok) {
                 const data = await res.json();
-                renderProfile(data.profile);
+                syncUserProfileCache(data.profile);
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                showProfileToast(errData.detail || `Could not load profile (HTTP ${res.status}).`, 'danger');
             }
         } catch (err) {
             console.warn('Could not load live profile from API, using cached:', err);
+            showProfileToast('Could not reach server to refresh profile.', 'danger');
         }
     };
 

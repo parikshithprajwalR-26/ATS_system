@@ -14,6 +14,8 @@ class ResumeCreate(BaseModel):
 class ResumeSchema(ResumeCreate):
     id: int
     created_at: Optional[datetime.datetime] = None
+    profile_updated: Optional[bool] = False
+    updated_profile: Optional[Dict[str, Any]] = None
 
     class Config:
         from_attributes = True

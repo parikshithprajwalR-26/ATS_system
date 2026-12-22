@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+import re
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, UploadFile, File, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,6 +106,122 @@ async def require_recruiter(current_user: User = Depends(get_current_user)) -> U
 
 def _is_recruiter(user: User) -> bool:
     return (user.role or "").strip().lower() == "recruiter"
+
+
+_GENERIC_NAMES = frozenset({"candidate", "user", "unknown", "unknown candidate", "resume", "cv"})
+_HONORIFICS = frozenset({"dr", "mr", "mrs", "ms", "prof"})
+
+
+def _normalize_person_name(name: Optional[str]) -> str:
+    """Normalize a person's name for conservative matching (strip honorifics/punctuation)."""
+    if not name:
+        return ""
+    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", name.lower())
+    tokens = [t for t in cleaned.split() if t and t not in _HONORIFICS]
+    normalized = " ".join(tokens)
+    if not normalized or normalized in _GENERIC_NAMES:
+        return ""
+    return normalized
+
+
+def _resume_name_matches_user(resume_name: Optional[str], user_name: Optional[str], raw_text: str = "") -> bool:
+    """
+    Return True when the uploaded resume's extracted name (or top 3 header lines)
+    matches the logged-in user's name. Conservative to avoid overwriting a user's
+    profile from someone else's resume or body references.
+    """
+    norm_u = _normalize_person_name(user_name)
+    if not norm_u:
+        return False
+
+    norm_r = _normalize_person_name(resume_name)
+    u_tokens = norm_u.split()
+    r_tokens = norm_r.split() if norm_r else []
+
+    if norm_r:
+        if norm_r == norm_u:
+            return True
+        # Match multi-token names when all tokens of the shorter name appear in the longer
+        if len(u_tokens) >= 2 and len(r_tokens) >= 2:
+            shorter, longer = (set(u_tokens), set(r_tokens)) if len(u_tokens) <= len(r_tokens) else (set(r_tokens), set(u_tokens))
+            if shorter.issubset(longer):
+                return True
+
+    # Fallback: check ONLY the top 3 non-empty header lines of the resume
+    header_lines = [ln.strip() for ln in (raw_text or "").splitlines() if ln.strip()][:3]
+    for ln in header_lines:
+        norm_ln = _normalize_person_name(ln)
+        if not norm_ln:
+            continue
+        if re.search(rf"\b{re.escape(norm_u)}\b", norm_ln):
+            return True
+    return False
+
+
+def _extract_profile_links(raw_text: str) -> tuple[Optional[str], Optional[str]]:
+    text = raw_text or ""
+    li_match = re.search(r"https?://(?:www\.)?linkedin\.com/in/[A-Za-z0-9_.\-%/]+", text, re.IGNORECASE)
+    gh_match = re.search(r"https?://(?:www\.)?github\.com/[A-Za-z0-9_.-]+", text, re.IGNORECASE)
+    linkedin_url = li_match.group(0).rstrip(".,);") if li_match else None
+    github_url = gh_match.group(0).rstrip(".,);") if gh_match else None
+    return linkedin_url, github_url
+
+
+async def _maybe_sync_user_profile_from_resume(
+    db: AsyncSession,
+    current_user: User,
+    candidate_name: Optional[str],
+    parsed: dict,
+    raw_text: str,
+) -> Optional[dict]:
+    """
+    If the uploaded resume belongs to the logged-in user (name match), sync
+    parsed profile details into their User record (never overwrites email/role).
+    """
+    if not _resume_name_matches_user(candidate_name, current_user.name, raw_text):
+        return None
+
+    changed = False
+
+    phone = (parsed.get("phone") or "").replace("\x00", "").strip()
+    if phone and phone != current_user.phone:
+        current_user.phone = phone[:50]
+        changed = True
+
+    skills = [str(s).strip() for s in (parsed.get("skills") or []) if str(s).strip()]
+    if skills:
+        dedup_skills = list(dict.fromkeys(skills))
+        if dedup_skills != (current_user.skills or []):
+            current_user.skills = dedup_skills
+            changed = True
+
+    exp_val = parsed.get("experience_years")
+    if exp_val is not None:
+        exp_float = float(exp_val)
+        if exp_float > 0 or not current_user.experience_years:
+            if exp_float != current_user.experience_years:
+                current_user.experience_years = exp_float
+                changed = True
+
+    summary_text = ((parsed.get("sections") or {}).get("summary") or "").replace("\x00", "").strip()
+    if summary_text:
+        bio_clean = summary_text[:1500]
+        if bio_clean != current_user.bio:
+            current_user.bio = bio_clean
+            changed = True
+
+    linkedin_url, github_url = _extract_profile_links(raw_text)
+    if linkedin_url and linkedin_url != current_user.linkedin_url:
+        current_user.linkedin_url = linkedin_url[:255]
+        changed = True
+    if github_url and github_url != current_user.github_url:
+        current_user.github_url = github_url[:255]
+        changed = True
+
+    if changed:
+        await db.commit()
+        await db.refresh(current_user)
+    return UserProfile.model_validate(current_user).model_dump(mode="json")
 
 
 def _utc_now() -> datetime.datetime:
@@ -223,27 +340,33 @@ async def update_user_profile(
 ):
     user = current_user
         
-    # Update provided fields
+    # Update provided fields (allow clearing optional string fields with "")
     if profile_in.name is not None:
-        user.name = profile_in.name.strip()
+        clean_name = profile_in.name.strip()
+        if not clean_name:
+            raise HTTPException(status_code=422, detail="Name cannot be empty.")
+        user.name = clean_name
     if profile_in.headline is not None:
-        user.headline = profile_in.headline.strip()
+        user.headline = profile_in.headline.strip() or None
     if profile_in.company is not None:
-        user.company = profile_in.company.strip()
+        user.company = profile_in.company.strip() or None
     if profile_in.phone is not None:
-        user.phone = profile_in.phone.strip()
+        user.phone = profile_in.phone.strip() or None
     if profile_in.location is not None:
-        user.location = profile_in.location.strip()
+        user.location = profile_in.location.strip() or None
     if profile_in.bio is not None:
-        user.bio = profile_in.bio.strip()
+        user.bio = profile_in.bio.strip() or None
     if profile_in.skills is not None:
-        user.skills = profile_in.skills
+        user.skills = [str(s).strip() for s in profile_in.skills if str(s).strip()]
     if profile_in.experience_years is not None:
-        user.experience_years = float(profile_in.experience_years)
+        exp_val = float(profile_in.experience_years)
+        if exp_val < 0:
+            raise HTTPException(status_code=422, detail="Years of experience cannot be negative.")
+        user.experience_years = exp_val
     if profile_in.linkedin_url is not None:
-        user.linkedin_url = profile_in.linkedin_url.strip()
+        user.linkedin_url = profile_in.linkedin_url.strip() or None
     if profile_in.github_url is not None:
-        user.github_url = profile_in.github_url.strip()
+        user.github_url = profile_in.github_url.strip() or None
         
     await db.commit()
     await db.refresh(user)
@@ -312,7 +435,14 @@ async def upload_resume(
     db.add(db_resume)
     await db.commit()
     await db.refresh(db_resume)
-    return db_resume
+
+    updated_profile = await _maybe_sync_user_profile_from_resume(
+        db, current_user, c_name, parsed, raw_text
+    )
+    resp_data = ResumeSchema.model_validate(db_resume)
+    resp_data.profile_updated = updated_profile is not None
+    resp_data.updated_profile = updated_profile
+    return resp_data
 
 @api_router.get("/jobs/live-discovery")
 async def get_live_discovery_jobs(
@@ -986,12 +1116,18 @@ async def screen_candidate_upload(
         job_description=job.description
     )
 
+    updated_profile = await _maybe_sync_user_profile_from_resume(
+        db, current_user, c_name, parsed, raw_text
+    )
+
     return {
         "evaluation_id": db_eval.id,
         "resume_id": db_resume.id,
         "job_id": job.id,
         "candidate_name": c_name,
         "email": parsed.get("email"),
+        "profile_updated": updated_profile is not None,
+        "updated_profile": updated_profile,
         "job_title": job.title,
         "overall_score": eval_result["overall_score"],
         "factor_breakdown": eval_result["factor_breakdown"],
@@ -1317,6 +1453,12 @@ async def candidate_optimize_resume(
     report["resume_quality_score"] = parsed.get("resume_quality_score", 80.0)
     report["resume_quality_breakdown"] = parsed.get("resume_quality_breakdown", {})
     report["parsed_candidate"] = parsed
+
+    updated_profile = await _maybe_sync_user_profile_from_resume(
+        db, current_user, c_name, parsed, raw_text
+    )
+    report["profile_updated"] = updated_profile is not None
+    report["updated_profile"] = updated_profile
     return report
 
 @api_router.post("/candidate/skill-roadmap")

@@ -301,10 +301,17 @@ function setupOptimizerForm() {
 
             if (res.ok) {
                 const report = await res.json();
+                if (report.profile_updated && report.updated_profile && typeof window.syncUserProfileCache === 'function') {
+                    window.syncUserProfileCache(report.updated_profile);
+                    if (typeof window.showProfileToast === 'function') {
+                        window.showProfileToast('Your profile was updated from your uploaded resume!', 'success');
+                    }
+                }
                 renderCandidateReport(report);
                 if (statusEl) {
+                    const syncNote = report.profile_updated ? ' Your profile details were also updated from this resume.' : '';
                     statusEl.className = 'alert alert-success py-2 px-3 small mt-2 d-flex align-items-center gap-2';
-                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-success"></i><span>Analysis complete for <strong>${escapeHtml(report.candidate_name || 'Resume')}</strong> against <strong>${escapeHtml(report.job_title || currentTargetRole || 'Target Role')}</strong>.</span>`;
+                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-success"></i><span>Analysis complete for <strong>${escapeHtml(report.candidate_name || 'Resume')}</strong> against <strong>${escapeHtml(report.job_title || currentTargetRole || 'Target Role')}</strong>.${syncNote}</span>`;
                     setTimeout(() => { if (statusEl) statusEl.classList.add('d-none'); }, 4000);
                 }
             } else {

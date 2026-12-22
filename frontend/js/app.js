@@ -1031,6 +1031,12 @@ function setupUploadPage() {
                     throw new Error(err.detail || `HTTP ${res.status}`);
                 }
                 const saved = await res.json();
+                if (saved.profile_updated && saved.updated_profile && typeof window.syncUserProfileCache === 'function') {
+                    window.syncUserProfileCache(saved.updated_profile);
+                    if (typeof window.showProfileToast === 'function') {
+                        window.showProfileToast('Your profile was updated from your uploaded resume!', 'success');
+                    }
+                }
                 uploadedResumeId = saved.id;
                 const processedIdInput = document.getElementById('processed-resume-id');
                 if (processedIdInput) processedIdInput.value = saved.id;
@@ -1095,6 +1101,9 @@ function setupUploadPage() {
 
                 if (res.ok) {
                     const evalData = await res.json();
+                    if (evalData.profile_updated && evalData.updated_profile && typeof window.syncUserProfileCache === 'function') {
+                        window.syncUserProfileCache(evalData.updated_profile);
+                    }
                     sessionStorage.setItem('latest_eval', JSON.stringify(evalData));
                     window.location.href = 'results.html';
                 } else {
