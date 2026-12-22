@@ -36,7 +36,7 @@ def _unit_vec(x: float = 1.0, y: float = 0.0) -> list[float]:
 @pytest.mark.integration
 class TestOptimizerPollutionAndVectorGap:
     async def test_optimize_persists_eval_row_char_def_084(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, candidate_headers
     ):
         """
         (a) Characterization of DEF-084:
@@ -72,6 +72,7 @@ class TestOptimizerPollutionAndVectorGap:
                 "resume_text": "Synthetic Candidate\nPython FastAPI Docker\n4 years experience.",
                 "job_id": str(job.id),
             },
+            headers=candidate_headers,
         )
         assert resp.status_code == 200
 
@@ -98,10 +99,10 @@ class TestOptimizerPollutionAndVectorGap:
             assert len(audits) == 1
             assert audits[0].summary.get("source") == "candidate_optimize"
 
-    async def test_stats_includes_optimizer_row_char_def_084(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+    async def test_stats_excludes_optimizer_row_after_def_084_fix(
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, candidate_headers, recruiter_headers
     ):
-        """(b) Characterization: GET /api/v1/stats counts the optimizer evaluation row."""
+        """(b) DEF-084 FIXED: GET /api/v1/stats excludes candidate_optimizer rows."""
         _clear_test_collection(isolate_qdrant_collection)
         monkeypatch.setattr(svc, "generate_embedding", lambda _t: _unit_vec(0.8, 0.6))
         monkeypatch.setattr(svc, "generate_jd_weighted_embedding", lambda _jd, _sk: _unit_vec(1.0, 0.0))
@@ -116,7 +117,7 @@ class TestOptimizerPollutionAndVectorGap:
         db_session.add(job)
         await db_session.flush()
 
-        before = (await client.get("/api/v1/stats")).json()
+        before = (await client.get("/api/v1/stats", headers=recruiter_headers)).json()
         assert before["recent_screenings"] == []
         assert before["score_distribution"] == [0, 0, 0, 0]
 
@@ -126,25 +127,18 @@ class TestOptimizerPollutionAndVectorGap:
                 "resume_text": "Synthetic Stats\nPython\n3 years experience.",
                 "job_id": str(job.id),
             },
+            headers=candidate_headers,
         )
         assert resp.status_code == 200
-        opt_score = round(resp.json()["overall_score"], 1)
 
-        after = (await client.get("/api/v1/stats")).json()
-        assert len(after["recent_screenings"]) == 1
-        assert after["recent_screenings"][0]["explanation"] == OPT_EXPLANATION
-        assert sum(after["score_distribution"]) == 1
-        assert after["avg_match_score"] == opt_score
+        after = (await client.get("/api/v1/stats", headers=recruiter_headers)).json()
+        assert after["recent_screenings"] == []
+        assert after["score_distribution"] == [0, 0, 0, 0]
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="DEF-084: candidate self-optimization runs must not pollute recruiter stats",
-    )
     async def test_spec_stats_excludes_optimizer_row_def_084(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, candidate_headers, recruiter_headers
     ):
-        """(b) Spec: GET /api/v1/stats must exclude candidate self-optimization evaluations."""
+        """(b) Spec (DEF-084 FIXED): GET /api/v1/stats excludes candidate self-optimization evaluations."""
         _clear_test_collection(isolate_qdrant_collection)
         monkeypatch.setattr(svc, "generate_embedding", lambda _t: _unit_vec(0.8, 0.6))
         monkeypatch.setattr(svc, "generate_jd_weighted_embedding", lambda _jd, _sk: _unit_vec(1.0, 0.0))
@@ -165,17 +159,18 @@ class TestOptimizerPollutionAndVectorGap:
                 "resume_text": "Synthetic Spec\nPython\n3 years experience.",
                 "job_id": str(job.id),
             },
+            headers=candidate_headers,
         )
         assert resp.status_code == 200
 
-        stats = (await client.get("/api/v1/stats")).json()
+        stats = (await client.get("/api/v1/stats", headers=recruiter_headers)).json()
         assert sum(stats["score_distribution"]) == 0, (
             f"Expected optimizer run excluded from score_distribution, got {stats['score_distribution']}"
         )
         assert stats["recent_screenings"] == []
 
     async def test_optimize_writes_no_qdrant_vector_char_def_047(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, candidate_headers
     ):
         """(c) Characterization of DEF-047: optimizer path never upserts into Qdrant."""
         qc = isolate_qdrant_collection
@@ -202,6 +197,7 @@ class TestOptimizerPollutionAndVectorGap:
                 "resume_text": "Synthetic NoVec\nPython\n3 years experience.",
                 "job_id": str(job.id),
             },
+            headers=candidate_headers,
         )
         assert resp.status_code == 200
 

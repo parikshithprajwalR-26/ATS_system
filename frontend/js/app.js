@@ -132,7 +132,7 @@ function setupRankJDForm() {
             formData.append('job_description', jdText);
             if (skillsText) formData.append('required_skills', skillsText);
 
-            const res = await fetch(`${API_BASE}/recruiter/rank-candidates`, {
+            const res = await authFetch(`${API_BASE}/recruiter/rank-candidates`, {
                 method: 'POST',
                 body: formData
             });
@@ -171,8 +171,8 @@ function renderRankedCandidates(candidates) {
                         <span class="badge bg-secondary">${c.experience_years} yrs exp</span>
                     </div>
 
-                    <h5 class="fw-bold text-dark mb-1">${c.candidate_name}</h5>
-                    <small class="text-secondary d-block mb-2">${c.email}</small>
+                    <h5 class="fw-bold text-dark mb-1">${escapeHtml(c.candidate_name)}</h5>
+                    <small class="text-secondary d-block mb-2">${escapeHtml(c.email)}</small>
 
                     <!-- Transparent Factor Summary (Gap 5) -->
                     <div class="p-2 border rounded-3 mb-3 bg-light" style="font-size: 0.78rem;">
@@ -183,12 +183,12 @@ function renderRankedCandidates(candidates) {
 
                     <!-- Skills Overlap & Missing (Gap 3) -->
                     <div class="mb-3">
-                        ${(c.matched_skills || []).map(s => `<span class="badge bg-success me-1 mb-1"><i class="fa-solid fa-check me-1"></i>${s}</span>`).join('')}
-                        ${(c.missing_skills || []).map(s => `<span class="badge bg-danger me-1 mb-1"><i class="fa-solid fa-xmark me-1"></i>${s}</span>`).join('')}
+                        ${(c.matched_skills || []).map(s => `<span class="badge bg-success me-1 mb-1"><i class="fa-solid fa-check me-1"></i>${escapeHtml(s)}</span>`).join('')}
+                        ${(c.missing_skills || []).map(s => `<span class="badge bg-danger me-1 mb-1"><i class="fa-solid fa-xmark me-1"></i>${escapeHtml(s)}</span>`).join('')}
                     </div>
                 </div>
 
-                <button class="btn-outline-woco btn-sm w-100 draft-ranked-email-btn" data-name="${c.candidate_name}" data-email="${c.email}" data-score="${c.overall_score}" data-skills="${(c.matched_skills || []).join(',')}">
+                <button class="btn-outline-woco btn-sm w-100 draft-ranked-email-btn" data-name="${escapeHtml(c.candidate_name)}" data-email="${escapeHtml(c.email)}" data-score="${c.overall_score}" data-skills="${escapeHtml((c.matched_skills || []).join(','))}">
                     <i class="fa-solid fa-paper-plane me-1"></i> Draft Interview Email
                 </button>
             </div>
@@ -202,7 +202,7 @@ function renderRankedCandidates(candidates) {
                 email: btn.getAttribute('data-email'),
                 job_title: 'Target Position',
                 overall_score: parseFloat(btn.getAttribute('data-score')),
-                matched_skills: (btn.getAttribute('data-skills') || '').split(',')
+                matched_skills: (btn.getAttribute('data-skills') || '').split(',').filter(Boolean)
             };
 
             const emailModal = new bootstrap.Modal(document.getElementById('emailModal'));
@@ -214,7 +214,7 @@ function renderRankedCandidates(candidates) {
 
 async function fetchDashboardStats(updateTable = true) {
     try {
-        const res = await fetch(`${API_BASE}/stats`);
+        const res = await authFetch(`${API_BASE}/stats`);
         if (res.ok) {
             const data = await res.json();
             document.getElementById('stat-total-resumes') && (document.getElementById('stat-total-resumes').innerText = data.total_resumes || 0);
@@ -245,7 +245,7 @@ async function loadJobsDropdown() {
                 return;
             }
             dropdown.innerHTML = '<option value="">-- Select a Target Job Opening --</option>' +
-                jobs.map(j => `<option value="${j.id}">${j.title} (${j.department || 'General'})</option>`).join('');
+                jobs.map(j => `<option value="${j.id}">${escapeHtml(j.title)} (${escapeHtml(j.department || 'General')})</option>`).join('');
         }
     } catch (e) {
         dropdown.innerHTML = '<option value="">Error loading job postings</option>';
@@ -292,7 +292,7 @@ function setupScreenerForm() {
             if (jobDescInput.value.trim()) formData.append('job_description', jobDescInput.value.trim());
             formData.append('weight_config', JSON.stringify({ scoring_path: 'five_factor', weights: effectiveWeights }));
 
-            const res = await fetch(`${API_BASE}/screen-upload`, {
+            const res = await authFetch(`${API_BASE}/screen-upload`, {
                 method: 'POST',
                 body: formData
             });
@@ -306,24 +306,33 @@ function setupScreenerForm() {
                     candidate_name: report.candidate_name || 'Candidate',
                     email: report.email || 'candidate@example.com',
                     job_title: report.job_title || jobSelect.options[jobSelect.selectedIndex]?.text || 'Target Position',
-                    overall_score: report.overall_score || 0,
+                    overall_score: report.overall_score ?? 0,
                     factor_breakdown: report.factor_breakdown || {},
-                    resume_quality_score: report.resume_quality_score || 85.0,
+                    resume_quality_score: report.resume_quality_score ?? 80.0,
                     matched_skills: report.matched_skills || [],
                     missing_skills: report.missing_skills || [],
-                    experience_years: report.parsed_candidate?.experience_years || 3.0
+                    evidence_citations: report.evidence_citations || [],
+                    authenticity_score: report.authenticity_score,
+                    integrity_risk_score: report.integrity_risk_score,
+                    integrity_flags: report.integrity_flags || [],
+                    integrity_assessment: report.integrity_assessment || { findings: [] },
+                    effective_weights: report.effective_weights || null,
+                    skill_gap_roadmap: report.skill_gap_roadmap || null,
+                    experience_years: report.parsed_candidate?.experience_years ?? 3.0
                 };
+                window.latestEvalData = latestEvalData;
 
                 renderExecutiveReport(report);
                 await fetchDashboardStats();
                 await loadRecruiterJobCards();
             } else {
                 let errMsg = 'Evaluation failed.';
+                const responseBody = await res.text();
                 try {
-                    const err = await res.json();
-                    errMsg = err.detail || errMsg;
+                    const err = JSON.parse(responseBody);
+                    errMsg = err.detail || responseBody || errMsg;
                 } catch (_) {
-                    errMsg = (await res.text()) || `Server responded with status ${res.status}`;
+                    errMsg = responseBody || `Server responded with status ${res.status}`;
                 }
                 alert('Screening error: ' + errMsg);
             }
@@ -341,8 +350,8 @@ async function renderExecutiveReport(report) {
     document.getElementById('rec-results-content')?.classList.remove('d-none');
 
     // Dual Gauges: Job Match vs Resume Quality (Gap 9)
-    const scoreVal = report.overall_score || 0;
-    const qualityVal = report.resume_quality_score || 85.0;
+    const scoreVal = report.overall_score ?? 0;
+    const qualityVal = report.resume_quality_score ?? 80.0;
     document.getElementById('rec-overall-score') && (document.getElementById('rec-overall-score').innerText = `${scoreVal}%`);
     document.getElementById('rec-quality-score') && (document.getElementById('rec-quality-score').innerText = `${qualityVal}%`);
 
@@ -386,12 +395,12 @@ async function renderExecutiveReport(report) {
     // Skill Gaps & Matched Skills (Gap 3)
     const matchedEl = document.getElementById('rec-matched-skills');
     if (matchedEl) {
-        matchedEl.innerHTML = (report.matched_skills || []).map(s => `<span class="badge bg-success me-1 mb-1"><i class="fa-solid fa-check me-1"></i>${s}</span>`).join('') || '<span class="text-secondary">None</span>';
+        matchedEl.innerHTML = (report.matched_skills || []).map(s => `<span class="badge bg-success me-1 mb-1"><i class="fa-solid fa-check me-1"></i>${escapeHtml(s)}</span>`).join('') || '<span class="text-secondary">None</span>';
     }
 
     const missingEl = document.getElementById('rec-missing-skills');
     if (missingEl) {
-        missingEl.innerHTML = (report.missing_skills || []).map(s => `<span class="badge bg-danger me-1 mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${s}</span>`).join('') || '<span class="text-success">No Missing Gaps</span>';
+        missingEl.innerHTML = (report.missing_skills || []).map(s => `<span class="badge bg-danger me-1 mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${escapeHtml(s)}</span>`).join('') || '<span class="text-success">No Missing Gaps</span>';
     }
 
     // Executive Narrative (Gap 2)
@@ -405,7 +414,7 @@ async function renderExecutiveReport(report) {
         formData.append('experience_years', latestEvalData.experience_years);
         formData.append('quality_score', latestEvalData.resume_quality_score);
 
-        const res = await fetch(`${API_BASE}/recruiter/executive-summary`, { method: 'POST', body: formData });
+        const res = await authFetch(`${API_BASE}/recruiter/executive-summary`, { method: 'POST', body: formData });
         if (res.ok) {
             const summary = await res.json();
             const badge = document.getElementById('rec-recommendation-badge');
@@ -444,7 +453,7 @@ function setupHumanDecisionHandler() {
             formData.append('decision', decision);
             formData.append('recruiter_notes', notes);
 
-            const res = await fetch(`${API_BASE}/recruiter/record-decision`, { method: 'POST', body: formData });
+            const res = await authFetch(`${API_BASE}/recruiter/record-decision`, { method: 'POST', body: formData });
             if (res.ok) {
                 const badge = document.getElementById('decision-status-badge');
                 if (badge) {
@@ -495,7 +504,7 @@ function setupClearScreenings() {
         clearBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Clearing Screened Resumes...';
 
         try {
-            const res = await fetch(`${API_BASE}/screenings/clear`, { method: 'POST' });
+            const res = await authFetch(`${API_BASE}/screenings/clear`, { method: 'POST' });
             if (res.ok) {
                 const data = await res.json();
                 alert(data.message || 'All screened resumes have been cleared.');
@@ -524,7 +533,7 @@ async function runBenchmarkSuite() {
     if (results) results.classList.add('d-none');
 
     try {
-        const res = await fetch(`${API_BASE}/benchmark/comparative`);
+        const res = await authFetch(`${API_BASE}/benchmark/comparative`);
         if (res.ok) {
             const data = await res.json();
             if (tbody) {
@@ -541,9 +550,13 @@ async function runBenchmarkSuite() {
             }
             if (setupEl) {
                 const cfg = data.experimental_configuration || {};
+                const w = cfg.hybrid_weights || {};
+                const wText = w.projects != null
+                    ? `Semantic (${Math.round((w.semantic ?? 0) * 100)}%), Skills (${Math.round((w.skill ?? 0) * 100)}%), Exp (${Math.round((w.experience ?? 0) * 100)}%), Projects (${Math.round((w.projects ?? 0) * 100)}%), Edu (${Math.round((w.education ?? 0) * 100)}%).`
+                    : `Semantic (${Math.round((w.semantic ?? 0.4) * 100)}%), Skills (${Math.round((w.skill ?? 0.35) * 100)}%), Exp (${Math.round((w.experience ?? 0.25) * 100)}%).`;
                 setupEl.innerHTML = `
-                    Model: <strong>${cfg.model_name}</strong> &bull; Dim: <strong>${cfg.embedding_dimension}</strong> &bull; Metric: <strong>${cfg.similarity_metric}</strong> &bull; Latency: <strong>${data.execution_latency_ms} ms</strong><br>
-                    Scoring Weights: Semantic (35%), Skills (30%), Exp (15%), Projects (10%), Edu (10%).
+                    Model: <strong>${escapeHtml(cfg.model_name)}</strong> &bull; Dim: <strong>${escapeHtml(cfg.embedding_dimension)}</strong> &bull; Metric: <strong>${escapeHtml(cfg.similarity_metric)}</strong> &bull; Latency: <strong>${escapeHtml(data.execution_latency_ms)} ms</strong><br>
+                    Scoring Weights: ${wText}
                 `;
             }
             if (loading) loading.classList.add('d-none');
@@ -563,11 +576,12 @@ function setupLiveJobSync() {
         syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Syncing Live Jobs...';
 
         try {
-            const res = await fetch(`${API_BASE}/jobs/sync-live`, { method: 'POST' });
+            const res = await authFetch(`${API_BASE}/jobs/sync-live`, { method: 'POST' });
             if (res.ok) {
                 const data = await res.json();
                 alert(data.message || 'Live real-world jobs synced successfully!');
                 await loadJobsDropdown();
+                await loadRecruiterJobCards();
                 await fetchDashboardStats();
             } else {
                 alert('Failed to sync live jobs.');
@@ -624,7 +638,7 @@ async function generateEmail(type, data) {
         formData.append('matched_skills', (data.matched_skills || []).join(','));
         formData.append('email_type', type);
 
-        const res = await fetch(`${API_BASE}/recruiter/generate-email`, { method: 'POST', body: formData });
+        const res = await authFetch(`${API_BASE}/recruiter/generate-email`, { method: 'POST', body: formData });
         if (res.ok) {
             const emailData = await res.json();
             document.getElementById('modal-to-email') && (document.getElementById('modal-to-email').value = emailData.to_email);
@@ -676,21 +690,45 @@ function renderScreeningTable(items) {
     if (!tbody) return;
 
     if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-secondary py-4">No screening records found for this selection.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-4">No screening records found for this selection.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = items.map((item, idx) => `
+    // Sort by score descending BEFORE deduplicating so the best evaluation per candidate is always kept
+    const sortedItems = [...items].sort((a, b) => (b.score ?? b.overall_score ?? 0) - (a.score ?? a.overall_score ?? 0));
+    const seen = new Map();
+    const unique = [];
+    for (const item of sortedItems) {
+        const key = `${(item.candidate_name || '').trim().toLowerCase()}::${item.job_id ?? ''}`;
+        if (!seen.has(key)) {
+            seen.set(key, true);
+            unique.push(item);
+        }
+    }
+
+    function rankBadge(rank) {
+        if (rank === 1) return `<span class="badge" style="background:#FFD700;color:#333;font-size:1rem;" title="Rank 1">🥇 #1</span>`;
+        if (rank === 2) return `<span class="badge" style="background:#C0C0C0;color:#333;font-size:1rem;" title="Rank 2">🥈 #2</span>`;
+        if (rank === 3) return `<span class="badge" style="background:#CD7F32;color:#fff;font-size:1rem;" title="Rank 3">🥉 #3</span>`;
+        return `<span class="badge bg-light text-dark border" style="font-size:0.85rem;">#${rank}</span>`;
+    }
+
+    tbody.innerHTML = unique.map((item, idx) => {
+        const rank = idx + 1;
+        const score = item.score ?? item.overall_score ?? 0;
+        const scoreColor = score >= 80 ? 'success' : score >= 60 ? 'primary' : score >= 40 ? 'warning' : 'danger';
+        return `
         <tr>
-            <td class="fw-bold">${escapeHtml(item.candidate_name || 'Candidate')}</td>
-            <td><span class="badge bg-secondary">${escapeHtml(item.job_title || 'Position')}</span></td>
-            <td><span class="badge bg-primary fs-6">${item.score || item.overall_score || 0}%</span></td>
-            <td>
-                ${item.is_duplicate 
-                    ? '<span class="badge bg-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Duplicate</span>' 
+            <td class="text-center align-middle">${rankBadge(rank)}</td>
+            <td class="fw-bold align-middle">${escapeHtml(item.candidate_name || 'Candidate')}</td>
+            <td class="align-middle"><span class="badge bg-secondary">${escapeHtml(item.job_title || 'Position')}</span></td>
+            <td class="align-middle"><span class="badge bg-${scoreColor} fs-6">${score}%</span></td>
+            <td class="align-middle">
+                ${item.is_duplicate
+                    ? '<span class="badge bg-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Duplicate</span>'
                     : '<span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Unique</span>'}
             </td>
-            <td>
+            <td class="align-middle">
                 <button class="btn btn-sm btn-outline-success rounded-pill view-resume-btn me-1" data-index="${idx}" title="Inspect Evidence-Grounded Resume Highlights">
                     <i class="fa-solid fa-file-invoice me-1"></i> Resume
                 </button>
@@ -698,13 +736,13 @@ function renderScreeningTable(items) {
                     <i class="fa-solid fa-eye me-1"></i> View XAI
                 </button>
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 
     tbody.querySelectorAll('.view-resume-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.getAttribute('data-index'));
-            const record = items[idx];
+            const record = unique[idx];
             if (record && window.openResumeHighlightModal) {
                 window.openResumeHighlightModal({
                     evaluationId: record.evaluation_id,
@@ -718,7 +756,7 @@ function renderScreeningTable(items) {
     tbody.querySelectorAll('.view-screen-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.getAttribute('data-index'));
-            const record = items[idx];
+            const record = unique[idx];
             if (record) {
                 sessionStorage.setItem('latest_eval', JSON.stringify(record));
                 window.location.href = 'results.html';
@@ -728,13 +766,20 @@ function renderScreeningTable(items) {
 }
 
 let currentFilteredJobId = null;
+let jobFilterButtonsBound = false;
 
 async function loadRecruiterJobCards() {
     const grid = document.getElementById('recruiter-jobs-grid');
     if (!grid) return;
 
+    if (!jobFilterButtonsBound) {
+        jobFilterButtonsBound = true;
+        document.getElementById('show-all-jobs-btn')?.addEventListener('click', clearJobFilter);
+        document.getElementById('leaderboard-reset-btn')?.addEventListener('click', clearJobFilter);
+    }
+
     try {
-        const res = await fetch(`${API_BASE}/jobs/with-stats`);
+        const res = await authFetch(`${API_BASE}/jobs/with-stats`);
         if (res.ok) {
             const jobs = await res.json();
             if (!jobs || jobs.length === 0) {
@@ -779,9 +824,6 @@ async function loadRecruiterJobCards() {
                     filterScreeningsByJob(jId, jTitle);
                 });
             });
-
-            document.getElementById('show-all-jobs-btn')?.addEventListener('click', clearJobFilter);
-            document.getElementById('leaderboard-reset-btn')?.addEventListener('click', clearJobFilter);
         }
     } catch (err) {
         console.error("Error loading recruiter jobs:", err);
@@ -808,18 +850,18 @@ async function filterScreeningsByJob(jobId, jobTitle) {
     if (resetBtn) resetBtn.classList.remove('d-none');
 
     const tbody = document.getElementById('screening-table-body');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center text-secondary py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading resumes screened for <strong>${escapeHtml(jobTitle)}</strong>...</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading resumes screened for <strong>${escapeHtml(jobTitle)}</strong>...</td></tr>`;
 
     try {
-        const res = await fetch(`${API_BASE}/jobs/${jobId}/screenings`);
+        const res = await authFetch(`${API_BASE}/jobs/${jobId}/screenings`);
         if (res.ok) {
             const data = await res.json();
             renderScreeningTable(data.screenings || []);
         } else {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Failed to load resumes for this job.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Failed to load resumes for this job.</td></tr>';
         }
     } catch (e) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Network error loading resumes.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Network error loading resumes.</td></tr>';
     }
 
     const lbSection = document.getElementById('leaderboard-section');
@@ -839,10 +881,10 @@ async function clearJobFilter() {
     if (resetBtn) resetBtn.classList.add('d-none');
 
     const tbody = document.getElementById('screening-table-body');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center text-secondary py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading all screened candidate resumes...</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading all screened candidate resumes...</td></tr>`;
 
     try {
-        const res = await fetch(`${API_BASE}/screenings`);
+        const res = await authFetch(`${API_BASE}/screenings`);
         if (res.ok) {
             const data = await res.json();
             renderScreeningTable(data.screenings || []);
@@ -907,7 +949,7 @@ function setupUploadPage() {
 
             try {
                 const reqSkills = skills ? skills.split(',').map(s => s.trim()).filter(Boolean) : [];
-                const res = await fetch(`${API_BASE}/jobs`, {
+                const res = await authFetch(`${API_BASE}/jobs`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -935,11 +977,24 @@ function setupUploadPage() {
     }
 
     let selectedFile = null;
+    let uploadedResumeId = null;
+    const uploadForm = document.getElementById('upload-form');
+    const uploadBtn = document.getElementById('upload-btn');
+    const fileInfoEl = document.getElementById('file-info');
+
     if (resumeFileInput) {
         resumeFileInput.addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (!file) return;
             selectedFile = file;
+            uploadedResumeId = null;
+
+            const processedIdInput = document.getElementById('processed-resume-id');
+            if (processedIdInput) processedIdInput.value = '';
+            if (fileInfoEl) {
+                fileInfoEl.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                fileInfoEl.classList.remove('d-none');
+            }
 
             const successBox = document.getElementById('resume-success-box');
             if (successBox) {
@@ -950,10 +1005,64 @@ function setupUploadPage() {
         });
     }
 
+    if (uploadForm) {
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!selectedFile) {
+                alert('Please choose a resume file first.');
+                return;
+            }
+            if (uploadBtn) {
+                uploadBtn.disabled = true;
+                uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Processing Resume...';
+            }
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                const cNameInput = document.getElementById('candidate-name-input')?.value.trim();
+                if (cNameInput) formData.append('candidate_name', cNameInput);
+
+                const res = await authFetch(`${API_BASE}/resumes/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || `HTTP ${res.status}`);
+                }
+                const saved = await res.json();
+                uploadedResumeId = saved.id;
+                const processedIdInput = document.getElementById('processed-resume-id');
+                if (processedIdInput) processedIdInput.value = saved.id;
+
+                const successBox = document.getElementById('resume-success-box');
+                if (successBox) successBox.classList.remove('d-none');
+                document.getElementById('parsed-name') && (document.getElementById('parsed-name').innerText = saved.candidate_name || selectedFile.name);
+                document.getElementById('parsed-email') && (document.getElementById('parsed-email').innerText = saved.email || 'Not detected');
+                document.getElementById('parsed-exp') && (document.getElementById('parsed-exp').innerText = saved.experience_years ?? 0);
+                const skillsContainer = document.getElementById('parsed-skills');
+                if (skillsContainer) {
+                    const sks = saved.skills || [];
+                    skillsContainer.innerHTML = sks.length
+                        ? sks.map(s => `<span class="badge bg-primary-subtle text-primary border me-1 mb-1">${escapeHtml(s)}</span>`).join('')
+                        : '<span class="text-secondary">No skills detected</span>';
+                }
+                if (runScreenBtn) runScreenBtn.disabled = false;
+            } catch (err) {
+                alert('Error uploading resume: ' + err.message);
+            } finally {
+                if (uploadBtn) {
+                    uploadBtn.disabled = false;
+                    uploadBtn.innerHTML = '<i class="fa-solid fa-upload me-2"></i> Upload & Process Resume';
+                }
+            }
+        });
+    }
+
     if (runScreenBtn) {
         runScreenBtn.addEventListener('click', async () => {
             const jobId = jobDropdown ? jobDropdown.value : '';
-            if (!selectedFile) {
+            if (!selectedFile && !uploadedResumeId) {
                 alert('Please select a resume file first.');
                 return;
             }
@@ -967,10 +1076,19 @@ function setupUploadPage() {
 
             try {
                 const formData = new FormData();
-                formData.append('file', selectedFile);
-                formData.append('job_id', jobId);
+                let endpoint = `${API_BASE}/screen-upload`;
+                if (uploadedResumeId) {
+                    endpoint = `${API_BASE}/screen`;
+                    formData.append('resume_id', uploadedResumeId);
+                    formData.append('job_id', jobId);
+                } else {
+                    formData.append('file', selectedFile);
+                    formData.append('job_id', jobId);
+                    const cNameInput = document.getElementById('candidate-name-input')?.value.trim();
+                    if (cNameInput) formData.append('candidate_name', cNameInput);
+                }
 
-                const res = await fetch(`${API_BASE}/screen-upload`, {
+                const res = await authFetch(endpoint, {
                     method: 'POST',
                     body: formData
                 });
@@ -980,7 +1098,8 @@ function setupUploadPage() {
                     sessionStorage.setItem('latest_eval', JSON.stringify(evalData));
                     window.location.href = 'results.html';
                 } else {
-                    alert('Evaluation failed.');
+                    const err = await res.json().catch(() => ({}));
+                    alert('Evaluation failed: ' + (err.detail || `HTTP ${res.status}`));
                     runScreenBtn.disabled = false;
                     runScreenBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles me-2"></i> Run AI Match & Generate XAI Report';
                 }

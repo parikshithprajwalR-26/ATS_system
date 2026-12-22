@@ -76,21 +76,25 @@ class TestTransactions:
                 finally:
                     await s.close()
 
-        # Seed Resume + JobPosting in a committed transaction first
+        # Seed Resume + JobPosting + Recruiter in a committed transaction first
+        auth_mod = __import__("importlib").import_module("app.services.auth_service")
+        from app.models.db_models import User
         async with AsyncSession(isolated_engine, expire_on_commit=False) as seed_s:
             await assert_ats_test(seed_s)
+            u = User(name="Rb Rec", email="rbrec@test.local", password_hash=auth_mod.hash_password("Pw1!"), role="recruiter")
             r = Resume(candidate_name="Rb Cand", raw_text="Python FastAPI", skills=["Python"])
             j = JobPosting(title="Rb Job", description="Python", required_skills=["Python"])
-            seed_s.add_all([r, j])
+            seed_s.add_all([u, r, j])
             await seed_s.commit()
             rid, jid = r.id, j.id
+            rec_headers = {"Authorization": f"Bearer {auth_mod.generate_auth_token(u.id, u.email, 'recruiter')}"}
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
             transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
             with patch.object(router_mod.audit_service, "record_event", side_effect=RuntimeError("boom after db.add+flush")):
                 async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-                    resp = await ac.post("/api/v1/screen", data={"resume_id": rid, "job_id": jid})
+                    resp = await ac.post("/api/v1/screen", data={"resume_id": rid, "job_id": jid}, headers=rec_headers)
             assert resp.status_code == 500
 
             async with AsyncSession(isolated_engine, expire_on_commit=False) as verify_s:

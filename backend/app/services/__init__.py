@@ -4,4 +4,3 @@ from app.services.resume_highlight_service import resume_highlight_service
 from app.services.roadmap_service import roadmap_service
 
 __all__ = ["resume_parser_service", "screening_service", "resume_highlight_service", "roadmap_service"]
-

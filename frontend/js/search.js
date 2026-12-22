@@ -44,7 +44,7 @@ async function performVectorSearch(query) {
         if (expFilter) formData.append('min_experience', expFilter);
         if (qualityFilter) formData.append('min_quality_score', qualityFilter);
 
-        const res = await fetch(`${API_BASE}/search`, {
+        const res = await authFetch(`${API_BASE}/search`, {
             method: 'POST',
             body: formData
         });
@@ -58,6 +58,11 @@ async function performVectorSearch(query) {
     } catch (err) {
         resultsGrid.innerHTML = `<div class="col-12 text-center text-danger py-4">Error: ${err.message}</div>`;
     }
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function renderSearchResults(results) {
@@ -79,27 +84,27 @@ function renderSearchResults(results) {
                 <div>
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h5 class="fw-bold mb-0 text-dark">${item.candidate_name}</h5>
-                            <small class="text-secondary"><i class="fa-solid fa-briefcase me-1"></i>${item.experience_years} years exp</small>
+                            <h5 class="fw-bold mb-0 text-dark">${escapeHtml(item.candidate_name)}</h5>
+                            <small class="text-secondary"><i class="fa-solid fa-briefcase me-1"></i>${escapeHtml(item.experience_years)} years exp</small>
                         </div>
-                        <span class="badge bg-primary fs-6">${item.score}% Match</span>
+                        <span class="badge bg-primary fs-6">${escapeHtml(item.score)}% Match</span>
                     </div>
 
                     <!-- Quality Badge (Gap 9) -->
                     <div class="mb-3">
-                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Resume Quality: ${item.quality_score || 80}%</span>
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Resume Quality: ${escapeHtml(item.quality_score ?? 80)}%</span>
                     </div>
 
                     <div class="mb-3">
                         <small class="text-secondary d-block mb-1 fw-semibold">Extracted Skills:</small>
                         <div>
-                            ${(item.skills || []).map(s => `<span class="badge bg-light text-primary-blue border me-1 mb-1">${s}</span>`).join('')}
+                            ${(item.skills || []).map(s => `<span class="badge bg-light text-primary-blue border me-1 mb-1">${escapeHtml(s)}</span>`).join('')}
                         </div>
                     </div>
                 </div>
 
                 <p class="small text-secondary bg-light p-2 rounded border mb-0" style="max-height: 80px; overflow: hidden;">
-                    "${item.snippet}..."
+                    "${escapeHtml(item.snippet)}..."
                 </p>
             </div>
         </div>

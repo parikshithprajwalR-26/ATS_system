@@ -25,53 +25,49 @@ screening_mod = importlib.import_module("app.services.screening_service")
 
 @pytest.mark.integration
 class TestRecruiterEndpoints:
-    async def test_executive_summary_out_of_range_scores_def_052(self, client):
+    async def test_executive_summary_out_of_range_scores_def_052(self, client, recruiter_headers):
         for sc in (-20.0, 150.0):
-            resp = await client.post("/api/v1/recruiter/executive-summary", data={"overall_score": sc, "quality_score": sc})
+            resp = await client.post("/api/v1/recruiter/executive-summary", data={"overall_score": sc, "quality_score": sc}, headers=recruiter_headers)
             assert resp.status_code == 200
             assert "recommendation" in resp.json()
 
-    async def test_record_decision_existing_and_nonexistent_eval_def_054(self, client, db_session, make_job, make_resume, make_evaluation):
+    async def test_record_decision_existing_and_nonexistent_eval_def_054(self, client, db_session, make_job, make_resume, make_evaluation, recruiter_headers):
         job = await make_job()
         resume = await make_resume()
         ev = await make_evaluation(resume=resume, job=job)
 
-        ok = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": ev.id, "decision": "SHORTLIST", "recruiter_notes": "Good"})
+        ok = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": ev.id, "decision": "SHORTLIST", "recruiter_notes": "Good"}, headers=recruiter_headers)
         assert ok.status_code == 200 and ok.json()["status"] == "HUMAN_DECISION_RECORDED"
 
-        bad_dec = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": ev.id, "decision": "MAYBE"})
+        bad_dec = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": ev.id, "decision": "MAYBE"}, headers=recruiter_headers)
         assert bad_dec.status_code == 422
 
-        # Nonexistent evaluation_id -> 200 + orphaned audit_logs row (DEF-054)
+        # DEF-054 FIXED: nonexistent evaluation_id returns 404 and writes no audit row
         missing_id = 987654321
-        ghost = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": missing_id, "decision": "INTERVIEW"})
-        assert ghost.status_code == 200
-        assert ghost.json()["status"] == "HUMAN_DECISION_RECORDED"
-        ev_check = (await db_session.execute(select(ScreeningEvaluation).where(ScreeningEvaluation.id == missing_id))).scalar_one_or_none()
-        assert ev_check is None
-        audit_row = (await db_session.execute(select(AuditLog).where(AuditLog.event_type == "human_decision_recorded", AuditLog.entity_id == missing_id))).scalar_one()
-        assert audit_row.outcome == "success"
+        ghost = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": missing_id, "decision": "INTERVIEW"}, headers=recruiter_headers)
+        assert ghost.status_code == 404
+        audit_row = (await db_session.execute(select(AuditLog).where(AuditLog.event_type == "human_decision_recorded", AuditLog.entity_id == missing_id))).scalar_one_or_none()
+        assert audit_row is None
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-054: record-decision accepts nonexistent evaluation_id instead of 404")
-    async def test_spec_record_decision_nonexistent_eval_returns_404(self, client):
-        resp = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": 987654321, "decision": "SHORTLIST"})
+    async def test_spec_record_decision_nonexistent_eval_returns_404(self, client, recruiter_headers):
+        resp = await client.post("/api/v1/recruiter/record-decision", data={"evaluation_id": 987654321, "decision": "SHORTLIST"}, headers=recruiter_headers)
         assert resp.status_code == 404
 
-    async def test_generate_email_types_and_bad_email_def_055(self, client):
-        r_short = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": "shortlist"})
+    async def test_generate_email_types_and_bad_email_def_055(self, client, recruiter_headers):
+        r_short = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": "shortlist"}, headers=recruiter_headers)
         assert r_short.status_code == 200 and "Interview Invitation" in r_short.json()["subject"]
 
         # Any non-"shortlist" value renders rejection template (DEF-055)
-        r_other = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": "anything_else"})
+        r_other = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": "anything_else"}, headers=recruiter_headers)
         assert r_other.status_code == 200 and "Update regarding your application" in r_other.json()["subject"]
 
         # FastAPI treats empty Form string "" for email_type: str = Form("shortlist") as omitted -> default "shortlist"
-        r_empty = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": ""})
+        r_empty = await client.post("/api/v1/recruiter/generate-email", data={"candidate_email": "not-an-email", "email_type": ""}, headers=recruiter_headers)
         assert r_empty.status_code == 200 and "Interview Invitation" in r_empty.json()["subject"]
 
-    async def test_rank_candidates_empty_and_three_hand_derived_order(self, client, db_session, make_resume, monkeypatch):
+    async def test_rank_candidates_empty_and_three_hand_derived_order(self, client, db_session, make_resume, monkeypatch, recruiter_headers):
         # Empty resumes table
-        r_empty = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "Python FastAPI"})
+        r_empty = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "Python FastAPI"}, headers=recruiter_headers)
         assert r_empty.status_code == 200
         assert r_empty.json() == {"total_candidates": 0, "ranked_candidates": []}
 
@@ -98,7 +94,7 @@ class TestRecruiterEndpoints:
         await make_resume(candidate_name="Cand A", raw_text="A", skills=["Python", "FastAPI"], experience_years=3.0)
         await make_resume(candidate_name="Cand B", raw_text="B", skills=["Python"], experience_years=3.0)
 
-        r = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "JD", "required_skills": "Python,FastAPI"})
+        r = await client.post("/api/v1/recruiter/rank-candidates", data={"job_description": "JD", "required_skills": "Python,FastAPI"}, headers=recruiter_headers)
         assert r.status_code == 200
         ranked = r.json()["ranked_candidates"]
         assert [c["candidate_name"] for c in ranked] == ["Cand A", "Cand B", "Cand C"]
@@ -107,24 +103,24 @@ class TestRecruiterEndpoints:
 
 @pytest.mark.integration
 class TestRoadmapCorsErrorsAndXssStorage:
-    async def test_skill_roadmap_input_formats(self, client):
-        r_arr = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": '["Docker", "Redis"]'})
+    async def test_skill_roadmap_input_formats(self, client, candidate_headers):
+        r_arr = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": '["Docker", "Redis"]'}, headers=candidate_headers)
         assert r_arr.status_code == 200 and r_arr.json()["total_gaps"] == 2
 
-        r_csv = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "Docker, Redis, Docker"})
+        r_csv = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "Docker, Redis, Docker"}, headers=candidate_headers)
         assert r_csv.status_code == 200 and r_csv.json()["total_gaps"] == 2
 
         # Malformed JSON starting with '[' triggers bare except -> comma split fallback
-        r_bad = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "[Docker, Redis"})
+        r_bad = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": "[Docker, Redis"}, headers=candidate_headers)
         assert r_bad.status_code == 200 and r_bad.json()["total_gaps"] == 2
 
         # Empty -> leveling roadmap
-        r_empty = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": ""})
+        r_empty = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": ""}, headers=candidate_headers)
         assert r_empty.status_code == 200 and r_empty.json().get("is_leveling_roadmap") is True
 
         # 500 skills
         many = ",".join(f"Skill{i}" for i in range(500))
-        r_500 = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": many})
+        r_500 = await client.post("/api/v1/candidate/skill-roadmap", data={"missing_skills": many}, headers=candidate_headers)
         assert r_500.status_code == 200 and r_500.json()["total_gaps"] == 500
 
     async def test_cors_headers_recorded_def_057(self, client):
@@ -151,27 +147,27 @@ class TestRoadmapCorsErrorsAndXssStorage:
         assert "/app/" not in resp.text
         assert "secret.py" not in resp.text
 
-    async def test_xss_payload_stored_unchanged_as_data(self, client, db_session, make_user, make_job, make_resume, make_evaluation):
+    async def test_xss_payload_stored_unchanged_as_data(self, client, db_session, make_user, make_job, make_resume, make_evaluation, recruiter_headers, candidate_headers):
         xss = "<script>alert(1)</script>"
 
-        r_job = await client.post("/api/v1/jobs", json={"title": xss, "description": "XSS test"})
+        r_job = await client.post("/api/v1/jobs", json={"title": xss, "description": "XSS test"}, headers=recruiter_headers)
         assert r_job.status_code == 200 and r_job.json()["title"] == xss
 
-        r_up = await client.post("/api/v1/resumes/upload", files={"file": ("x.txt", b"Python 3 yrs", "text/plain")}, data={"candidate_name": xss})
+        r_up = await client.post("/api/v1/resumes/upload", files={"file": ("x.txt", b"Python 3 yrs", "text/plain")}, data={"candidate_name": xss}, headers=candidate_headers)
         assert r_up.status_code == 200 and r_up.json()["candidate_name"] == xss
 
-        r_app = await client.post("/api/v1/applications", json={"company_name": "XCo", "job_title": "Eng", "notes": xss})
+        r_app = await client.post("/api/v1/applications", json={"company_name": "XCo", "job_title": "Eng", "notes": xss}, headers=candidate_headers)
         assert r_app.status_code == 200 and r_app.json()["notes"] == xss
 
         cand = await make_user(name="XSS Cand", email="xsscand@test.local", role="candidate")
-        tok = auth_mod.generate_auth_token(cand.id, cand.email, "candidate")
+        hdr = {"Authorization": f"Bearer {auth_mod.generate_auth_token(cand.id, cand.email, 'candidate')}"}
         job = await make_job()
         resume = await make_resume(candidate_name=xss, email=cand.email)
         ev = await make_evaluation(resume=resume, job=job)
         r_disp = await client.post("/api/v1/disputes", data={
             "evaluation_id": ev.id, "candidate_email": cand.email,
-            "reason_category": "other", "explanation": f"Note: {xss}", "token": tok,
-        })
+            "reason_category": "other", "explanation": f"Note: {xss}",
+        }, headers=hdr)
         assert r_disp.status_code == 200
         d_row = (await db_session.execute(select(ScreeningDispute).where(ScreeningDispute.id == r_disp.json()["dispute_id"]))).scalar_one()
         assert xss in d_row.explanation

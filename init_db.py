@@ -9,7 +9,7 @@ backend_dir = os.path.join(current_dir, "backend") if os.path.exists(os.path.joi
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.database import engine, Base, AsyncSessionLocal
+from app.core.database import engine, Base, AsyncSessionLocal, ensure_screening_integrity_columns
 from app.core.qdrant import init_qdrant_collection
 from app.models.db_models import User, JobPosting, Resume, ScreeningEvaluation, JobApplication
 from app.services.auth_service import hash_password
@@ -102,7 +102,10 @@ async def initialize_system():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
-        logger.info("Step 3: Initializing Qdrant vector database collection...")
+        logger.info("Step 3: Ensuring integrity columns exist on screening_evaluations...")
+        await ensure_screening_integrity_columns()
+
+        logger.info("Step 4: Initializing Qdrant vector database collection...")
         try:
             init_qdrant_collection()
         except Exception as q_err:
@@ -125,20 +128,27 @@ async def initialize_system():
                     ))
             await db.commit()
 
-            logger.info("Step 5: Seeding sample Job Descriptions, Resumes, and Evaluations...")
+            logger.info("Step 5: Seeding sample Job Descriptions, Resumes, and Evaluations (idempotent)...")
             jobs_list = []
             for j_data in SAMPLE_JOBS:
-                j = JobPosting(**j_data)
-                db.add(j)
+                existing_j = await db.execute(select(JobPosting).where(JobPosting.title == j_data["title"]).limit(1))
+                j = existing_j.scalar_one_or_none()
+                if not j:
+                    j = JobPosting(**j_data)
+                    db.add(j)
+                    await db.commit()
+                    await db.refresh(j)
                 jobs_list.append(j)
-            
-            await db.commit()
 
             for r_data in SAMPLE_RESUMES:
+                existing_r = await db.execute(select(Resume).where(Resume.email == r_data["email"]).limit(1))
+                if existing_r.scalar_one_or_none():
+                    continue
                 parsed = resume_parser_service.parse_resume(r_data["raw_text"])
                 r = Resume(
                     candidate_name=r_data["candidate_name"],
                     email=r_data["email"],
+                    phone=parsed.get("phone"),
                     skills=parsed.get("skills", []),
                     experience_years=parsed.get("experience_years", 5.0),
                     raw_text=r_data["raw_text"],

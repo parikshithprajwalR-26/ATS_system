@@ -495,7 +495,7 @@
         }
 
         try {
-            const res = await fetch(`/api/v1/auth/profile?email=${encodeURIComponent(email)}`, {
+            const res = await authFetch('/api/v1/auth/profile', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -584,7 +584,7 @@
 
         // 2. Fetch live rich profile from API
         try {
-            const res = await fetch(`/api/v1/auth/profile?email=${encodeURIComponent(email)}`);
+            const res = await authFetch('/api/v1/auth/profile');
             if (res.ok) {
                 const data = await res.json();
                 renderProfile(data.profile);
@@ -615,6 +615,7 @@
         if (sidebarIconBtn) {
             sidebarIconBtn.onclick = (e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 window.openUserProfileModal();
             };
         }
@@ -626,6 +627,7 @@
             drawerCard.setAttribute('title', 'Click to view & edit your profile');
             drawerCard.onclick = (e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 window.openUserProfileModal();
             };
         }

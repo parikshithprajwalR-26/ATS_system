@@ -500,7 +500,7 @@ class TestQdrantFailureModes:
 # ─────────────────────────────────────────────────────────────────────────────
 @pytest.mark.integration
 class TestQdrantDeletionGap:
-    async def _create_and_screen(self, client, db_session, qc, monkeypatch, name: str):
+    async def _create_and_screen(self, client, db_session, qc, monkeypatch, name: str, recruiter_headers: dict):
         _clear_test_collection(qc)
         monkeypatch.setattr(svc, "generate_embedding", lambda _t: _vec(1.0, 0.0))
         monkeypatch.setattr(svc, "generate_jd_weighted_embedding", lambda _jd, _sk: _vec(1.0, 0.0))
@@ -509,16 +509,16 @@ class TestQdrantDeletionGap:
         j = JobPosting(title="DelTestJob", description="jd", required_skills=["Python"], min_experience_years=4.0)
         db_session.add_all([r, j])
         await db_session.flush()
-        resp = await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id})
+        resp = await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id}, headers=recruiter_headers)
         assert resp.status_code == 200
         assert len(qc.retrieve(collection_name=TEST_COL, ids=[r.id])) == 1
         return r.id
 
     async def test_delete_resume_leaves_orphan_vector_char_def_078(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, recruiter_headers
     ):
         qc = isolate_qdrant_collection
-        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "OrphanResume")
+        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "OrphanResume", recruiter_headers)
         await db_session.execute(text("DELETE FROM resumes WHERE id = :rid"), {"rid": rid})
         await db_session.flush()
         # Characterization: vector in resumes_test is STILL present
@@ -530,20 +530,20 @@ class TestQdrantDeletionGap:
         reason="DEF-078: deleting a Resume does not delete its vector from Qdrant",
     )
     async def test_spec_delete_resume_removes_vector_def_078(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, recruiter_headers
     ):
         qc = isolate_qdrant_collection
-        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "OrphanResumeSpec")
+        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "OrphanResumeSpec", recruiter_headers)
         await db_session.execute(text("DELETE FROM resumes WHERE id = :rid"), {"rid": rid})
         await db_session.flush()
         assert qc.retrieve(collection_name=TEST_COL, ids=[rid]) == []
 
     async def test_screenings_clear_leaves_vector_char_def_078(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, recruiter_headers
     ):
         qc = isolate_qdrant_collection
-        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "ClearedEval")
-        resp = await client.delete("/api/v1/screenings/clear")
+        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "ClearedEval", recruiter_headers)
+        resp = await client.delete("/api/v1/screenings/clear", headers=recruiter_headers)
         assert resp.status_code == 200
         eval_cnt = (await db_session.execute(select(func.count(ScreeningEvaluation.id)))).scalar_one()
         assert eval_cnt == 0
@@ -556,11 +556,11 @@ class TestQdrantDeletionGap:
         reason="DEF-078: screenings/clear deletes DB rows without removing vectors from Qdrant",
     )
     async def test_spec_screenings_clear_removes_vectors_def_078(
-        self, client, db_session, isolate_qdrant_collection, monkeypatch
+        self, client, db_session, isolate_qdrant_collection, monkeypatch, recruiter_headers
     ):
         qc = isolate_qdrant_collection
-        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "ClearedEvalSpec")
-        resp = await client.delete("/api/v1/screenings/clear")
+        rid = await self._create_and_screen(client, db_session, qc, monkeypatch, "ClearedEvalSpec", recruiter_headers)
+        resp = await client.delete("/api/v1/screenings/clear", headers=recruiter_headers)
         assert resp.status_code == 200
         assert qc.retrieve(collection_name=TEST_COL, ids=[rid]) == []
 

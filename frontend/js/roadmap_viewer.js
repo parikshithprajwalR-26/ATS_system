@@ -193,7 +193,7 @@
                     if (!roadmapData) roadmapData = parsedRm;
                     if (!targetRole && parsedRm.target_role) targetRole = parsedRm.target_role;
                 }
-            } catch (_) {}
+            } catch (_) { }
 
             try {
                 const rawEval = sessionStorage.getItem('latest_eval') || localStorage.getItem('latest_eval');
@@ -207,7 +207,7 @@
                         roadmapData = evalObj.skill_gap_roadmap;
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
 
         // 4. DOM Elements across candidate.html, results.html, and index.html
@@ -310,7 +310,7 @@
                 formData.append('missing_skills', skillsToSend);
                 formData.append('target_role', currentTargetRole);
 
-                const res = await fetch('/api/v1/candidate/skill-roadmap', {
+                const res = await authFetch('/api/v1/candidate/skill-roadmap', {
                     method: 'POST',
                     body: formData
                 });
@@ -320,7 +320,7 @@
                     window.currentCandidateRoadmap = currentSkillRoadmap;
                     try {
                         sessionStorage.setItem('ats_candidate_roadmap', JSON.stringify(currentSkillRoadmap));
-                    } catch (_) {}
+                    } catch (_) { }
                 } else {
                     console.warn('Backend returned non-200 for roadmap, using fallback');
                 }
@@ -527,7 +527,7 @@
                                         <span class="badge ${res.type === 'COURSE' ? 'bg-danger' : res.type === 'DOCUMENTATION' ? 'bg-primary' : 'bg-info text-dark'} text-white" style="font-size: 0.7rem;">
                                             <i class="fa-solid ${res.type === 'COURSE' ? 'fa-video' : 'fa-book-open'} me-1"></i>${res.type}
                                         </span>
-                                        <a href="${res.url}" target="_blank" rel="noopener noreferrer" class="fw-bold text-dark text-decoration-none hover-underline small">
+                                        <a href="${/^https?:\/\//i.test(res.url || '') ? escapeHtml(res.url) : '#'}" target="_blank" rel="noopener noreferrer" class="fw-bold text-dark text-decoration-none hover-underline small">
                                             ${escapeHtml(res.title)} <i class="fa-solid fa-arrow-up-right-from-square ms-1 text-primary" style="font-size: 0.7rem;"></i>
                                         </a>
                                     </div>
@@ -754,7 +754,7 @@
     function saveChecklistState(state) {
         try {
             localStorage.setItem('ats_roadmap_checklist_state', JSON.stringify(state));
-        } catch (_) {}
+        } catch (_) { }
     }
 
     /**
@@ -812,7 +812,7 @@
                     const u = JSON.parse(authRaw);
                     if (u && u.email) email = u.email;
                 }
-            } catch (_) {}
+            } catch (_) { }
 
             const payload = {
                 user_email: email,
@@ -825,7 +825,7 @@
                 notes: 'Personalized Learning Roadmap for ' + role + '.\nKey missing skills: ' + (currentMissingSkills || []).join(', ')
             };
 
-            const res = await fetch('/api/v1/applications', {
+            const res = await authFetch('/api/v1/applications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -841,7 +841,7 @@
                 }
                 return;
             }
-        } catch (_) {}
+        } catch (_) { }
 
         // Fallback local storage tracker update
         try {
@@ -890,7 +890,12 @@
      */
     function escapeJsStr(str) {
         if (!str) return '';
-        return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return String(str)
+            .replace(/\\/g, '\\\\')
+            .replace(/\r/g, '')
+            .replace(/\n/g, '\\n')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;');
     }
 
     /**

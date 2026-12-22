@@ -23,6 +23,11 @@ class LiveJobFetcherService:
     Queries official career APIs and pages for Google, Amazon, Stripe, GitLab, and Remote Tech.
     """
 
+    def fetch_live_remote_jobs(self, limit: int = 8) -> List[Dict[str, Any]]:
+        """Compatibility helper returning a flat list of remote job dictionaries."""
+        res = self.fetch_remote_tech_jobs(query="software", limit=limit)
+        return res.get("jobs", [])
+
     def fetch_by_source(self, source: str = "google", query: str = "software engineer", limit: int = 15) -> Dict[str, Any]:
         norm_source = (source or "google").strip().lower()
         query = (query or "software engineer").strip()
@@ -136,10 +141,10 @@ class LiveJobFetcherService:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 for j in data.get("jobs", [])[:limit]:
-                    title = j.get("title", "Software Development Engineer")
+                    title = j.get("title") or "Software Development Engineer"
                     basic_quals = j.get("basic_qualifications") or ""
-                    clean_quals = re.sub(r'<[^>]+>', '\n', basic_quals).strip()
-                    desc = re.sub(r'<[^>]+>', ' ', j.get("description", "")).strip()
+                    clean_quals = re.sub(r'<[^>]+>', '\n', html.unescape(basic_quals)).strip()
+                    desc = re.sub(r'<[^>]+>', ' ', html.unescape(j.get("description") or "")).strip()
                     job_path = j.get("job_path", "")
                     apply_url = f"https://www.amazon.jobs{job_path}" if job_path else "https://www.amazon.jobs"
                     
@@ -202,9 +207,9 @@ class LiveJobFetcherService:
                     filtered = [j for j in all_jobs if "engineer" in j.get("title", "").lower()]
 
                 for j in filtered[:limit]:
-                    title = j.get("title", "Software Engineer")
-                    loc = j.get("location", {}).get("name", "Remote / San Francisco, CA")
-                    raw_content = j.get("content", "")
+                    title = j.get("title") or "Software Engineer"
+                    loc = (j.get("location") or {}).get("name") or "Remote / San Francisco, CA"
+                    raw_content = j.get("content") or ""
                     clean_content = re.sub(r'<[^>]+>', ' ', html.unescape(raw_content)).strip()
                     skills = self._extract_skills(f"{title} {clean_content}")
 
@@ -222,7 +227,7 @@ class LiveJobFetcherService:
                         "required_skills": skills[:6],
                         "apply_url": j.get("absolute_url") or "https://stripe.com/jobs",
                         "source_name": "Stripe Careers (Live Official API)",
-                        "posted_date": j.get("updated_at", "Recently")[:10]
+                        "posted_date": (j.get("updated_at") or "Recently")[:10]
                     })
                 logger.info(f"Fetched {len(jobs)} live Stripe openings.")
         except Exception as e:
@@ -261,9 +266,9 @@ class LiveJobFetcherService:
                     filtered = [j for j in all_jobs if "engineer" in j.get("title", "").lower()]
 
                 for j in filtered[:limit]:
-                    title = j.get("title", "Senior Backend Engineer")
-                    loc = j.get("location", {}).get("name", "All-Remote (Global)")
-                    raw_content = j.get("content", "")
+                    title = j.get("title") or "Senior Backend Engineer"
+                    loc = (j.get("location") or {}).get("name") or "All-Remote (Global)"
+                    raw_content = j.get("content") or ""
                     clean_content = re.sub(r'<[^>]+>', ' ', html.unescape(raw_content)).strip()
                     skills = self._extract_skills(f"{title} {clean_content}")
 
@@ -281,7 +286,7 @@ class LiveJobFetcherService:
                         "required_skills": skills[:6],
                         "apply_url": j.get("absolute_url") or "https://about.gitlab.com/jobs",
                         "source_name": "GitLab Careers (Live Official API)",
-                        "posted_date": j.get("updated_at", "Recently")[:10]
+                        "posted_date": (j.get("updated_at") or "Recently")[:10]
                     })
                 logger.info(f"Fetched {len(jobs)} live GitLab openings.")
         except Exception as e:
@@ -324,11 +329,11 @@ class LiveJobFetcherService:
                     filtered = raw_jobs
 
                 for j in filtered[:limit]:
-                    title = j.get("title", "Remote Software Engineer")
-                    company = j.get("company_name", "Remote Tech Inc.")
-                    desc = re.sub(r'<[^>]+>', ' ', j.get("description", "")).strip()
-                    tags = j.get("tags", [])
-                    skills = [t.capitalize() for t in tags if len(t) < 20]
+                    title = j.get("title") or "Remote Software Engineer"
+                    company = j.get("company_name") or "Remote Tech Inc."
+                    desc = re.sub(r'<[^>]+>', ' ', html.unescape(j.get("description") or "")).strip()
+                    tags = j.get("tags") or []
+                    skills = [t.capitalize() for t in tags if isinstance(t, str) and len(t) < 20]
                     if not skills:
                         skills = self._extract_skills(f"{title} {desc}")
 
@@ -339,7 +344,7 @@ class LiveJobFetcherService:
                         "company_logo_text": company[:2].upper(),
                         "company_brand_color": "#10B981",
                         "location": j.get("candidate_required_location") or "Worldwide (100% Remote)",
-                        "job_type": j.get("job_type", "Full-time").replace("_", " ").title(),
+                        "job_type": (j.get("job_type") or "Full-time").replace("_", " ").title(),
                         "salary": j.get("salary") or "Competitive compensation",
                         "department": "Remote Engineering & Product",
                         "description": desc[:600] + "..." if len(desc) > 600 else desc,
@@ -347,7 +352,7 @@ class LiveJobFetcherService:
                         "required_skills": skills[:6],
                         "apply_url": j.get("url") or "https://remotive.com",
                         "source_name": "Remotive API (Live Global Remote Tech)",
-                        "posted_date": j.get("publication_date", "Recently")[:10]
+                        "posted_date": (j.get("publication_date") or "Recently")[:10]
                     })
                 logger.info(f"Fetched {len(jobs)} live Remote Tech openings.")
         except Exception as e:

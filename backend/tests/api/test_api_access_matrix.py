@@ -203,64 +203,59 @@ class TestPublicAndEnforcedRoutes:
 
     async def test_enforced_recruiter_endpoints_audit_and_disputes(self, client, seeded_api):
         d_id = seeded_api["dispute"].id
-        cand_tok = seeded_api["alice_token"]
-        rec_tok = seeded_api["rec_token"]
+        cand_hdr = {"Authorization": f"Bearer {seeded_api['alice_token']}"}
+        rec_hdr = {"Authorization": f"Bearer {seeded_api['rec_token']}"}
 
         assert (await client.get("/api/v1/audit-logs")).status_code == 401
-        assert (await client.get("/api/v1/audit-logs", params={"token": cand_tok})).status_code == 403
-        assert (await client.get("/api/v1/audit-logs", params={"token": rec_tok})).status_code == 200
+        assert (await client.get("/api/v1/audit-logs", headers=cand_hdr)).status_code == 403
+        assert (await client.get("/api/v1/audit-logs", headers=rec_hdr)).status_code == 200
 
         assert (await client.get("/api/v1/disputes")).status_code == 401
-        assert (await client.get("/api/v1/disputes", params={"token": cand_tok})).status_code == 403
-        assert (await client.get("/api/v1/disputes", params={"token": rec_tok})).status_code == 200
+        assert (await client.get("/api/v1/disputes", headers=cand_hdr)).status_code == 403
+        assert (await client.get("/api/v1/disputes", headers=rec_hdr)).status_code == 200
 
         assert (await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing now."})).status_code == 401
-        assert (await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing now.", "token": cand_tok})).status_code == 403
-        ok = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing omitted skill.", "token": rec_tok})
+        assert (await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing now."}, headers=cand_hdr)).status_code == 403
+        ok = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "under_review", "reviewer_response": "Reviewing omitted skill."}, headers=rec_hdr)
         assert ok.status_code == 200 and ok.json()["dispute_status"] == "under_review"
-        bad_tx = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "submitted", "reviewer_response": "Backward transition.", "token": rec_tok})
+        bad_tx = await client.put(f"/api/v1/disputes/{d_id}/review", data={"new_status": "submitted", "reviewer_response": "Backward transition."}, headers=rec_hdr)
         assert bad_tx.status_code == 422
 
-    async def test_exploit_proof_switch_role_mints_recruiter_token_for_audit_logs(self, client, seeded_api):
-        sw = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"})
-        assert sw.status_code == 200
-        audit = await client.get("/api/v1/audit-logs", params={"token": sw.json()["token"]})
-        assert audit.status_code == 200
+    async def test_switch_role_blocked_without_dev_flag_def_037(self, client, seeded_api):
+        sw_unauth = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"})
+        assert sw_unauth.status_code == 401
+        sw_cand = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"}, headers={"Authorization": f"Bearer {seeded_api['alice_token']}"})
+        assert sw_cand.status_code == 403
+        sw_rec = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"}, headers={"Authorization": f"Bearer {seeded_api['rec_token']}"})
+        assert sw_rec.status_code == 403
 
 
 @pytest.mark.integration
 class TestAccessPolicyViolations:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-037: switch-role must be removed or admin-only")
     async def test_policy_switch_role_removed(self, client, seeded_api):
-        resp = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"})
+        resp = await client.post("/api/v1/auth/switch-role", params={"email": "alice@test.local", "target_role": "recruiter"}, headers={"Authorization": f"Bearer {seeded_api['rec_token']}"})
         assert resp.status_code in (403, 404, 405, 410)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: seed-demo must be removed or admin-only")
     async def test_policy_seed_demo_removed(self, client, seeded_api):
-        resp = await client.post("/api/v1/applications/seed-demo", params={"user_email": "alice@test.local"})
+        resp = await client.post("/api/v1/applications/seed-demo", params={"user_email": "alice@test.local"}, headers={"Authorization": f"Bearer {seeded_api['rec_token']}"})
         assert resp.status_code in (403, 404, 405, 410)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear DELETE must require recruiter auth (401)")
     async def test_policy_screenings_clear_delete_401(self, client, seeded_api):
         assert (await client.delete("/api/v1/screenings/clear")).status_code == 401
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-038: screenings/clear POST must require recruiter auth (401)")
     async def test_policy_screenings_clear_post_401(self, client, seeded_api):
         assert (await client.post("/api/v1/screenings/clear")).status_code == 401
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /auth/profile must return 401 without token")
     async def test_policy_get_profile_401(self, client, seeded_api):
         assert (await client.get("/api/v1/auth/profile", params={"email": "alice@test.local"})).status_code == 401
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: GET /auth/profile IDOR blocked")
     async def test_policy_get_profile_idor(self, client, seeded_api):
-        resp = await client.get("/api/v1/auth/profile", params={"email": "alice@test.local", "token": seeded_api["bob_token"]})
-        assert resp.status_code in (403, 404)
+        resp = await client.get("/api/v1/auth/profile", params={"email": "alice@test.local"}, headers={"Authorization": f"Bearer {seeded_api['bob_token']}"})
+        assert resp.status_code == 200 and resp.json()["profile"]["email"] == "bob@test.local"
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: PUT /auth/profile IDOR blocked")
     async def test_policy_put_profile_idor(self, client, seeded_api):
-        resp = await client.put("/api/v1/auth/profile", params={"email": "alice@test.local", "token": seeded_api["bob_token"]}, json={"headline": "Tampered"})
-        assert resp.status_code in (403, 404)
+        resp = await client.put("/api/v1/auth/profile", params={"email": "alice@test.local"}, headers={"Authorization": f"Bearer {seeded_api['bob_token']}"}, json={"headline": "SelfOnly"})
+        assert resp.status_code == 200 and resp.json()["profile"]["email"] == "bob@test.local"
 
     @pytest.mark.parametrize("method,path", [
         ("GET", "/api/v1/jobs/with-stats"),
@@ -268,7 +263,6 @@ class TestAccessPolicyViolations:
         ("GET", "/api/v1/stats"),
         ("GET", "/api/v1/benchmark/comparative"),
     ])
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter GET lacks 401")
     async def test_policy_recruiter_gets_401(self, client, seeded_api, method, path):
         assert (await client.request(method, path)).status_code == 401
 
@@ -278,11 +272,9 @@ class TestAccessPolicyViolations:
         ("GET", "/api/v1/stats"),
         ("GET", "/api/v1/benchmark/comparative"),
     ])
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: recruiter GET lacks 403 for candidate")
     async def test_policy_recruiter_gets_403_candidate(self, client, seeded_api, method, path):
-        assert (await client.request(method, path, params={"token": seeded_api["alice_token"]})).status_code == 403
+        assert (await client.request(method, path, headers={"Authorization": f"Bearer {seeded_api['alice_token']}"})).status_code == 403
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-039: write/upload/recruiter/candidate routes lack 401 unauth check")
     @pytest.mark.parametrize("key", [
         "post_jobs", "sync_live", "post_screen", "post_search", "job_screenings",
         "eval_highlight", "resume_highlight", "rank_candidates", "exec_summary",

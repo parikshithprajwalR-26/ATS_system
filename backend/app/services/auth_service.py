@@ -7,7 +7,12 @@ import base64
 import time
 from typing import Optional, Dict, Any
 
-SECRET_KEY = os.getenv("AUTH_SECRET_KEY", "ats-super-secret-production-auth-key-2026")
+_ENV_SECRET = os.getenv("AUTH_SECRET_KEY", "").strip()
+if not _ENV_SECRET:
+    raise RuntimeError(
+        "AUTH_SECRET_KEY environment variable must be set before starting the application."
+    )
+SECRET_KEY = _ENV_SECRET
 
 def hash_password(password: str) -> str:
     """Secure PBKDF2-HMAC-SHA256 password hashing with random 16-byte salt (NIST compliant)."""

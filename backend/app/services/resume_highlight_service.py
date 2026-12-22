@@ -15,13 +15,13 @@ class ResumeHighlightService:
 
     METRIC_PATTERNS = [
         # Percentages (e.g. 45%, 99.9%, 100%)
-        r"\b\d+(?:\.\d+)?%\b",
+        r"\b\d+(?:\.\d+)?%(?!\w)",
         # Years of experience (e.g. 5+ years, 3 yrs, 8 months)
         r"\b\d+(?:\.\d+)?\+?\s*(?:years?|yrs?|months?)\b",
         # Monetary scale (e.g. $1.5M, $500K, $200,000)
         r"\$(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)[kKmMbB]?\b",
         # Numeric performance gains (e.g. increased by 30%, reduced latency by 4x)
-        r"\b(?:increased|decreased|improved|reduced|optimized|boosted|accelerated|scaled)\s+(?:by\s+)?(?:\d+(?:\.\d+)?%|\d+x)\b",
+        r"\b(?:increased|decreased|improved|reduced|optimized|boosted|accelerated|scaled)\s+(?:by\s+)?(?:\d+(?:\.\d+)?%|\d+x)(?!\w)",
         # Team leadership & scale (e.g. team of 8, managed 15 engineers)
         r"\b(?:team\s+of\s+\d+|managed\s+\d+\s+engineers|led\s+\d+\s+developers)\b",
         # High scale throughput metrics (e.g. 10M requests, 50k users)

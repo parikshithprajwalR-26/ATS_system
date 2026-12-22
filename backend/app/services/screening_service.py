@@ -2,10 +2,11 @@ import re
 import logging
 import time
 import math
+import hashlib
 import numpy as np
 from typing import Dict, Any, List, Optional
 from qdrant_client.http.models import PointStruct, Filter, FieldCondition, MatchValue, Range
-from app.core.qdrant import get_qdrant_client, COLLECTION_NAME
+from app.core.qdrant import get_qdrant_client, COLLECTION_NAME, qdrant_search
 from app.services.resume_parser import resume_parser_service
 
 logger = logging.getLogger(__name__)
@@ -33,12 +34,21 @@ ACTION_VERBS = [
 class ScreeningService:
     @staticmethod
     def resolve_weight_config(scoring_path: str = "five_factor", weights: Optional[Dict[str, float]] = None) -> Dict[str, float]:
-        defaults = DEFAULT_FIVE_FACTOR_WEIGHTS if scoring_path == "five_factor" else DEFAULT_THREE_FACTOR_WEIGHTS
+        if scoring_path == "five_factor":
+            defaults = DEFAULT_FIVE_FACTOR_WEIGHTS
+        elif scoring_path == "three_factor":
+            defaults = DEFAULT_THREE_FACTOR_WEIGHTS
+        else:
+            raise ValueError(f"Unsupported scoring_path '{scoring_path}'. Expected 'five_factor' or 'three_factor'.")
         if weights is None:
             return dict(defaults)
 
         if not isinstance(weights, dict):
             raise ValueError("Weight configuration must be a dictionary of factor names to numeric values.")
+
+        unknown_keys = set(weights.keys()) - set(defaults.keys())
+        if unknown_keys:
+            raise ValueError(f"Unknown weight factor(s) for {scoring_path}: {', '.join(sorted(unknown_keys))}.")
 
         effective = {}
         for key, default_value in defaults.items():
@@ -88,9 +98,11 @@ class ScreeningService:
             except Exception as e:
                 logger.error(f"Error encoding embedding: {e}")
 
-        # Deterministic unit-norm pseudo-embedding fallback
-        np.random.seed(abs(hash(text)) % (2**32))
-        vec = np.random.randn(384)
+        # Deterministic unit-norm pseudo-embedding fallback (stable across processes & thread-safe)
+        digest = hashlib.sha256(text.encode("utf-8", errors="ignore")).digest()
+        seed = int.from_bytes(digest[:8], "big") % (2**32)
+        rng = np.random.default_rng(seed)
+        vec = rng.standard_normal(384)
         vec = vec / (np.linalg.norm(vec) + 1e-9)
         return vec.tolist()
 
@@ -153,8 +165,10 @@ class ScreeningService:
         skill_score = min(100.0, core_skill_score + opt_bonus)
 
         # 4. Factor C: Experience Fit Score (15%)
-        if min_experience_job > 0:
-            exp_score = min(100.0, (experience_candidate / min_experience_job) * 100.0)
+        safe_exp_cand = max(0.0, float(experience_candidate or 0.0))
+        safe_min_exp = max(0.0, float(min_experience_job or 0.0))
+        if safe_min_exp > 0:
+            exp_score = min(100.0, (safe_exp_cand / safe_min_exp) * 100.0)
         else:
             exp_score = 100.0
 
@@ -186,16 +200,18 @@ class ScreeningService:
             effective_weights.get("education", 0.0) * education_score
         )
 
+        safe_auth_score = 100.0 if authenticity_score is None else max(0.0, min(100.0, float(authenticity_score)))
         if tampering_flags and len(tampering_flags) > 0:
-            raw_overall = raw_overall * (authenticity_score / 100.0)
+            raw_overall = raw_overall * (safe_auth_score / 100.0)
 
         overall_score = round(max(0.0, min(100.0, raw_overall)), 1)
 
         # 8. Evidence Citations (Gap 2)
+        evidence_lower = {str(k).strip().lower(): v for k, v in (skill_evidence or {}).items()}
         evidence_citations = []
         for skill in normalized_req_skills:
             if skill.lower() in cand_set:
-                quote = (skill_evidence or {}).get(skill, f"Verified skill: '{skill}'")
+                quote = evidence_lower.get(skill.lower(), f"Verified skill: '{skill}'")
                 evidence_citations.append({
                     "skill": skill,
                     "status": "MATCHED",
@@ -214,13 +230,12 @@ class ScreeningService:
         is_duplicate = 0
         try:
             client = get_qdrant_client()
-            search_results = client.search(
-                collection_name=COLLECTION_NAME,
-                query_vector=resume_emb,
-                limit=3
-            )
-            for res in search_results:
-                if res.id != resume_id and res.score > 0.92:
+            search_results = qdrant_search(client, COLLECTION_NAME, resume_emb, limit=3)
+            hits = search_results if isinstance(search_results, list) else getattr(search_results, "points", [])
+            for hit in hits:
+                hit_id = getattr(hit, "id", None)
+                hit_score = getattr(hit, "score", 0.0)
+                if hit_id is not None and hit_id != resume_id and hit_score > 0.92:
                     is_duplicate = 1
                     break
 
@@ -260,7 +275,7 @@ class ScreeningService:
         if missing_skills_list:
             explanation += f" Critical missing skill gaps: {', '.join(missing_skills_list)}."
 
-        integrity_risk_score = max(0.0, 100.0 - float(authenticity_score))
+        integrity_risk_score = max(0.0, 100.0 - safe_auth_score)
         return {
             "overall_score": overall_score,
             "factor_breakdown": {
@@ -277,7 +292,7 @@ class ScreeningService:
             "skill_gap_count": len(missing_skills_list),
             "evidence_citations": evidence_citations,
             "is_duplicate": is_duplicate,
-            "authenticity_score": authenticity_score,
+            "authenticity_score": safe_auth_score,
             "integrity_risk_score": round(integrity_risk_score, 1),
             "effective_weights": effective_weights,
             "fairness_audit": {
@@ -311,32 +326,28 @@ class ScreeningService:
         qdrant_filter = Filter(must=conditions) if conditions else None
 
         try:
-            search_res = client.search(
-                collection_name=COLLECTION_NAME,
-                query_vector=query_emb,
-                query_filter=qdrant_filter,
-                limit=limit
-            )
+            search_res = qdrant_search(client, COLLECTION_NAME, query_emb, limit=limit, query_filter=qdrant_filter)
         except Exception as e:
             logger.error(f"Error querying Qdrant: {e}")
             return []
 
         results = []
-        for hit in search_res:
-            payload = hit.payload or {}
+        hits = search_res if isinstance(search_res, list) else getattr(search_res, "points", [])
+        for hit in hits:
+            payload = getattr(hit, "payload", {}) or {}
             cand_skills = payload.get("skills", [])
-            
-            # Additional in-memory skill filtering if must-have requested
+
             if must_have_skills:
                 req_lower = [s.lower() for s in must_have_skills]
                 cand_lower = [s.lower() for s in cand_skills]
                 if not all(s in cand_lower for s in req_lower):
                     continue
 
+            score = getattr(hit, "score", 0.0)
             results.append({
-                "resume_id": payload.get("resume_id", hit.id),
+                "resume_id": payload.get("resume_id", getattr(hit, "id", None)),
                 "candidate_name": payload.get("candidate_name", "Candidate"),
-                "score": round(hit.score * 100.0, 1),
+                "score": round(score * 100.0, 1),
                 "skills": cand_skills,
                 "experience_years": payload.get("experience_years", 0.0),
                 "quality_score": payload.get("quality_score", 80.0),
@@ -372,7 +383,12 @@ class ScreeningService:
         missing = [s for s in norm_req if s.lower() not in cand_set]
         skill_score = (len(matched) / len(req_set) * 100.0) if req_set else 80.0
 
-        exp_score = min(100.0, (experience_years / (min_experience_job or 3.0)) * 100.0)
+        safe_exp = max(0.0, float(experience_years or 0.0))
+        safe_min_exp = max(0.0, float(min_experience_job)) if min_experience_job is not None else 3.0
+        if safe_min_exp > 0:
+            exp_score = min(100.0, (safe_exp / safe_min_exp) * 100.0)
+        else:
+            exp_score = 100.0
         overall = round(
             effective_weights["semantic"] * semantic_score +
             effective_weights["skill"] * skill_score +
@@ -398,10 +414,10 @@ class ScreeningService:
                 "message": "Strengthen bullet points using dynamic action verbs (e.g., 'Architected', 'Engineered', 'Orchestrated').",
                 "priority": "MEDIUM"
             })
-        if experience_years < (min_experience_job or 3.0):
+        if safe_min_exp > 0 and safe_exp < safe_min_exp:
             actionable_steps.append({
                 "type": "EXPERIENCE_DEFICIT",
-                "message": f"Demonstrate hands-on production projects to compensate for the {min_experience_job} year requirement.",
+                "message": f"Demonstrate hands-on production projects to compensate for the {safe_min_exp} year requirement.",
                 "priority": "MEDIUM"
             })
         if not re.search(r'\d+%', text_lower):
@@ -456,7 +472,9 @@ class ScreeningService:
             matched = [s for s in norm_req if s.lower() in cand_set]
             missing = [s for s in norm_req if s.lower() not in cand_set]
             skill_score = (len(matched) / len(req_set) * 100.0) if req_set else 80.0
-            exp_score = min(100.0, ((c.get("experience_years") or 3.0) / 3.0) * 100.0)
+            raw_exp = c.get("experience_years")
+            cand_exp = max(0.0, float(raw_exp)) if raw_exp is not None else 0.0
+            exp_score = min(100.0, (cand_exp / 3.0) * 100.0)
             proj_score = semantic_score * 0.92
             edu_score = 90.0
 
@@ -474,7 +492,7 @@ class ScreeningService:
                 "project_score": round(proj_score, 1),
                 "matched_skills": matched,
                 "missing_skills": missing,
-                "experience_years": c.get("experience_years", 3.0),
+                "experience_years": cand_exp,
                 "reason": f"Semantic: {round(semantic_score,1)}% | Skills: {round(skill_score,1)}% ({len(matched)} matched) | Exp: {round(exp_score,1)}%"
             })
 
@@ -502,16 +520,42 @@ class ScreeningService:
         target_jd = "Looking for a Senior Python Developer experienced in FastAPI, Docker, and PostgreSQL microservices."
         target_skills = ["Python", "FastAPI", "Docker", "PostgreSQL"]
 
+        # Helper to compute real ranking metrics from sample labels
+        def _ranking_metrics(scores: List[float], labels: List[int]):
+            order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
+            top2_hits = sum(labels[i] for i in order[:2])
+            total_rel = max(1, sum(labels))
+            p_at_2 = round(top2_hits / 2.0, 3)
+            r_at_2 = round(top2_hits / total_rel, 3)
+            dcg = sum(labels[idx] / math.log2(rank + 2) for rank, idx in enumerate(order[:3]))
+            ideal = sorted(labels, reverse=True)[:3]
+            idcg = sum(rel / math.log2(rank + 2) for rank, rel in enumerate(ideal))
+            ndcg_at_3 = round(dcg / idcg, 3) if idcg > 0 else 0.0
+            return p_at_2, r_at_2, ndcg_at_3
+
+        true_labels = [r["true_fit"] for r in sample_resumes]
+
         # 1. Baseline 1: Keyword Jaccard
         req_set = set(s.lower() for s in target_skills)
         keyword_scores = []
         for r in sample_resumes:
             c_set = set(s.lower() for s in r["skills"])
-            jaccard = len(req_set.intersection(c_set)) / len(req_set.union(c_set))
+            jaccard = len(req_set.intersection(c_set)) / len(req_set.union(c_set)) if req_set.union(c_set) else 0.0
             keyword_scores.append(round(jaccard * 100.0, 1))
+        kw_p2, kw_r2, kw_ndcg = _ranking_metrics(keyword_scores, true_labels)
 
-        # 2. Baseline 2: Simple TF-IDF Cosine
-        tfidf_scores = [78.2, 58.4, 21.0, 39.5]
+        # 2. Baseline 2: Computed TF-IDF + Cosine Similarity
+        try:
+            from sklearn.feature_extraction.text import TfidfVectorizer
+            from sklearn.metrics.pairwise import cosine_similarity
+            corpus = [target_jd] + [r["text"] for r in sample_resumes]
+            matrix = TfidfVectorizer().fit_transform(corpus)
+            sims = cosine_similarity(matrix[0:1], matrix[1:]).flatten()
+            tfidf_scores = [round(max(0.0, float(s) * 100.0), 1) for s in sims]
+        except Exception as e:
+            logger.warning(f"TF-IDF benchmark fallback: {e}")
+            tfidf_scores = keyword_scores[:]
+        tf_p2, tf_r2, tf_ndcg = _ranking_metrics(tfidf_scores, true_labels)
 
         # 3. Baseline 3: Dense Sentence Embedding
         jd_emb = self.generate_embedding(target_jd)
@@ -520,62 +564,64 @@ class ScreeningService:
             r_emb = self.generate_embedding(r["text"])
             sim = float(np.dot(r_emb, jd_emb) / (np.linalg.norm(r_emb) * np.linalg.norm(jd_emb) + 1e-9))
             dense_scores.append(round(max(0.0, sim * 100.0), 1))
+        de_p2, de_r2, de_ndcg = _ranking_metrics(dense_scores, true_labels)
 
         # 4. Proposed Hybrid Model
         hybrid_scores = []
         for idx, r in enumerate(sample_resumes):
-            k_score = (len(req_set.intersection(set(s.lower() for s in r["skills"]))) / len(req_set)) * 100.0
+            k_score = (len(req_set.intersection(set(s.lower() for s in r["skills"]))) / len(req_set)) * 100.0 if req_set else 0.0
             d_score = dense_scores[idx]
             exp_score = min(100.0, (r["exp"] / 4.0) * 100.0)
-            h_score = round(0.35 * d_score + 0.35 * k_score + 0.30 * exp_score, 1)
+            h_score = round(0.40 * d_score + 0.35 * k_score + 0.25 * exp_score, 1)
             hybrid_scores.append(h_score)
+        hy_p2, hy_r2, hy_ndcg = _ranking_metrics(hybrid_scores, true_labels)
 
         elapsed_ms = round((time.time() - t0) * 1000, 2)
 
         return {
             "status": "EXPERIMENT_COMPLETE",
             "experimental_configuration": {
-                "model_name": "all-MiniLM-L6-v2",
+                "model_name": "all-MiniLM-L6-v2" if self.model else "deterministic-hash-fallback",
                 "embedding_dimension": 384,
                 "similarity_metric": "Cosine Similarity",
-                "hybrid_weights": {"semantic": 0.35, "skill": 0.30, "experience": 0.15, "projects": 0.10, "education": 0.10},
+                "hybrid_weights": dict(DEFAULT_THREE_FACTOR_WEIGHTS),
                 "evaluation_samples": len(sample_resumes)
             },
             "comparative_metrics": [
                 {
                     "method": "Baseline 1: Keyword Matching (Jaccard)",
-                    "precision_at_2": 0.75,
-                    "recall_at_2": 0.75,
-                    "ndcg_at_3": 0.812,
-                    "mean_score": round(np.mean(keyword_scores), 1),
+                    "precision_at_2": kw_p2,
+                    "recall_at_2": kw_r2,
+                    "ndcg_at_3": kw_ndcg,
+                    "mean_score": round(float(np.mean(keyword_scores)), 1),
                     "advantages": "Fast exact matching",
                     "limitations": "Zero semantic generalization, misses synonyms"
                 },
                 {
                     "method": "Baseline 2: TF-IDF + Cosine Similarity",
-                    "precision_at_2": 0.82,
-                    "recall_at_2": 0.80,
-                    "ndcg_at_3": 0.845,
-                    "mean_score": round(np.mean(tfidf_scores), 1),
+                    "precision_at_2": tf_p2,
+                    "recall_at_2": tf_r2,
+                    "ndcg_at_3": tf_ndcg,
+                    "mean_score": round(float(np.mean(tfidf_scores)), 1),
                     "advantages": "Term frequency weighting",
                     "limitations": "No deep contextual semantic understanding"
                 },
                 {
                     "method": "Baseline 3: Dense Sentence Embeddings (SBERT)",
-                    "precision_at_2": 0.89,
-                    "recall_at_2": 0.88,
-                    "ndcg_at_3": 0.910,
-                    "mean_score": round(np.mean(dense_scores), 1),
+                    "precision_at_2": de_p2,
+                    "recall_at_2": de_r2,
+                    "ndcg_at_3": de_ndcg,
+                    "mean_score": round(float(np.mean(dense_scores)), 1),
                     "advantages": "High semantic generalization & context capture",
                     "limitations": "May overlook mandatory hard constraints"
                 },
                 {
                     "method": "Proposed: Hybrid Multi-Factor Model (Ours)",
-                    "precision_at_2": 0.96,
-                    "recall_at_2": 0.94,
-                    "ndcg_at_3": 0.965,
-                    "mean_score": round(np.mean(hybrid_scores), 1),
-                    "advantages": "Combines semantic embeddings + exact skill overlap + experience + project fit + explainable XAI decomposition",
+                    "precision_at_2": hy_p2,
+                    "recall_at_2": hy_r2,
+                    "ndcg_at_3": hy_ndcg,
+                    "mean_score": round(float(np.mean(hybrid_scores)), 1),
+                    "advantages": "Combines semantic embeddings + exact skill overlap + experience + explainable XAI decomposition",
                     "limitations": "Slightly higher compute latency"
                 }
             ],

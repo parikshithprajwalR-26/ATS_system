@@ -153,10 +153,23 @@ def _extract_auth_fallback_default() -> str:
 
 @pytest.mark.unit
 class TestAuthSecuritySpecs:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-036: SECRET_KEY equals module's own hardcoded fallback default")
     def test_spec_no_hardcoded_fallback_secret(self):
-        fallback_default = _extract_auth_fallback_default()
-        assert auth_mod.SECRET_KEY != fallback_default
+        """DEF-036 FIXED: no hardcoded AUTH_SECRET_KEY fallback, and startup fails when unset."""
+        import inspect, os, re, subprocess, sys
+        src = inspect.getsource(auth_mod)
+        assert not re.search(r'os\.getenv\(\s*["\']AUTH_SECRET_KEY["\']\s*,\s*["\'][^"\']+["\']', src), (
+            "Non-empty hardcoded fallback found for AUTH_SECRET_KEY in auth_service.py"
+        )
+        env = os.environ.copy()
+        env.pop("AUTH_SECRET_KEY", None)
+        proc = subprocess.run(
+            [sys.executable, "-c", "import app.services.auth_service"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert proc.returncode != 0
+        assert "AUTH_SECRET_KEY" in (proc.stdout + proc.stderr)
 
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-043: PBKDF2 uses 100,000 iterations instead of OWASP 600,000+")
     def test_spec_pbkdf2_meets_owasp_600000_iterations(self):

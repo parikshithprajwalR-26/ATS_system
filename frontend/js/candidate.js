@@ -99,12 +99,19 @@ function setupLiveJobSync() {
     const syncBtn = document.getElementById('sync-live-jobs-btn');
     if (!syncBtn) return;
 
+    // POST /jobs/sync-live is recruiter-only (DEF-039): hide button for non-recruiters
+    const activeUser = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    if (!activeUser || (activeUser.role || '').toLowerCase() !== 'recruiter') {
+        syncBtn.classList.add('d-none');
+        return;
+    }
+
     syncBtn.addEventListener('click', async () => {
         syncBtn.disabled = true;
         syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Syncing Live Jobs...';
 
         try {
-            const res = await fetch(`${API_BASE}/jobs/sync-live`, { method: 'POST' });
+            const res = await authFetch(`${API_BASE}/jobs/sync-live`, { method: 'POST' });
             if (res.ok) {
                 const data = await res.json();
                 alert(data.message || 'Live real-world jobs synced successfully!');
@@ -135,7 +142,7 @@ async function loadJobsDropdown() {
                 return;
             }
             dropdown.innerHTML = '<option value="">-- Select a Target Job Opening --</option>' +
-                jobs.map(j => `<option value="${j.id}">${j.title} (${j.department || 'General'})</option>`).join('');
+                jobs.map(j => `<option value="${j.id}">${escapeHtml(j.title)} (${escapeHtml(j.department || 'General')})</option>`).join('');
         }
     } catch (err) {
         dropdown.innerHTML = '<option value="">Error loading jobs</option>';
@@ -287,19 +294,19 @@ function setupOptimizerForm() {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Analyzing Diagnostic Fit & Quality...';
 
         try {
-            const res = await fetch(`${API_BASE}/candidate/optimize`, {
+            const res = await authFetch(`${API_BASE}/candidate/optimize`, {
                 method: 'POST',
                 body: formData
             });
 
             if (res.ok) {
                 const report = await res.json();
+                renderCandidateReport(report);
                 if (statusEl) {
                     statusEl.className = 'alert alert-success py-2 px-3 small mt-2 d-flex align-items-center gap-2';
-                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-success"></i><span>Analysis complete for <strong>${escapeHtml(report.candidate_name || 'Resume')}</strong> against <strong>${escapeHtml(currentTargetRole || 'Target Role')}</strong>.</span>`;
+                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-success"></i><span>Analysis complete for <strong>${escapeHtml(report.candidate_name || 'Resume')}</strong> against <strong>${escapeHtml(report.job_title || currentTargetRole || 'Target Role')}</strong>.</span>`;
                     setTimeout(() => { if (statusEl) statusEl.classList.add('d-none'); }, 4000);
                 }
-                renderCandidateReport(report);
             } else {
                 let errMsg = 'Analysis failed. Please check inputs.';
                 try {
@@ -647,7 +654,7 @@ async function addRoadmapTasksToTracker() {
             notes: 'Personalized Learning Roadmap for ' + role + '.\nKey missing skills: ' + (currentMissingSkills || []).join(', ') + '.\nMilestone project: ' + (currentSkillRoadmap.all_skills?.[0]?.hands_on_project?.title || '')
         };
 
-        const res = await fetch(`${API_BASE}/applications`, {
+        const res = await authFetch(`${API_BASE}/applications`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -809,7 +816,7 @@ async function fetchApplications(stage = currentFilterStage, search = currentSea
             url += `&search=${encodeURIComponent(search)}`;
         }
 
-        const res = await fetch(url);
+        const res = await authFetch(url);
         if (res.ok) {
             const apps = await res.json();
             cachedApplications = apps;
@@ -841,7 +848,7 @@ async function fetchApplications(stage = currentFilterStage, search = currentSea
 async function fetchApplicationStats() {
     const email = getActiveCandidateEmail();
     try {
-        const res = await fetch(`${API_BASE}/applications/stats?user_email=${encodeURIComponent(email)}`);
+        const res = await authFetch(`${API_BASE}/applications/stats?user_email=${encodeURIComponent(email)}`);
         if (res.ok) {
             const stats = await res.json();
             renderStats(stats);
@@ -925,19 +932,7 @@ function renderStats(stats) {
             prepBtn.onclick = () => openPrepModal(nextInt);
         }
     } else {
-        if (intCol) intCol.classList.remove('d-none');
-        const titleEl = document.getElementById('interview-alert-title');
-        if (titleEl) titleEl.innerText = 'Google - Systems Software Engineer (Strategy)';
-        const descEl = document.getElementById('interview-alert-desc');
-        if (descEl) descEl.innerText = 'Technical System Design Round (Google Meet) & Behavioral STAR Stories';
-        const timeEl = document.getElementById('interview-alert-time');
-        if (timeEl) timeEl.innerHTML = '<i class="fa-solid fa-calendar-day me-1 text-warning"></i> Scheduled Round';
-        const countdownBadge = document.getElementById('interview-countdown-badge');
-        if (countdownBadge) countdownBadge.innerText = 'In 2 Days';
-        const prepBtn = document.getElementById('btn-interview-prep');
-        if (prepBtn) {
-            prepBtn.onclick = () => openPrepModal();
-        }
+        if (intCol) intCol.classList.add('d-none');
     }
 
     // Pending Reminders Alert Card
@@ -1110,7 +1105,7 @@ function renderApplications(apps) {
                             <button class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2" onclick="editApplication(${app.id})" title="Edit Application" style="font-size: 0.75rem;">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger rounded-pill py-1 px-2" onclick="deleteApplication(${app.id}, '${escapeHtml(app.company_name)}')" title="Delete Application" style="font-size: 0.75rem;">
+                            <button class="btn btn-sm btn-outline-danger rounded-pill py-1 px-2" onclick="deleteApplication(${app.id})" title="Delete Application" style="font-size: 0.75rem;">
                                 <i class="fa-solid fa-trash"></i>
                             </button>
                         </div>
@@ -1222,7 +1217,7 @@ function editApplication(appId) {
     if (app) {
         openApplicationModal(app);
     } else {
-        fetch(`${API_BASE}/applications/${appId}`)
+        authFetch(`${API_BASE}/applications/${appId}`)
             .then(res => res.json())
             .then(data => openApplicationModal(data))
             .catch(err => showTrackerToast('Failed to fetch application: ' + err.message, 'danger'));
@@ -1259,12 +1254,12 @@ async function saveApplication(e) {
         location: location || 'Remote',
         salary,
         status: status || 'applied',
-        applied_date: applied_date ? new Date(applied_date).toISOString() : null,
+        applied_date: applied_date ? `${applied_date}T00:00:00` : null,
         job_url,
-        interview_date: interview_date ? new Date(interview_date).toISOString() : null,
+        interview_date: interview_date ? (interview_date.length === 16 ? `${interview_date}:00` : interview_date) : null,
         interview_type,
         reminder_task,
-        reminder_date: reminder_date ? new Date(reminder_date).toISOString() : null,
+        reminder_date: reminder_date ? (reminder_date.length === 16 ? `${reminder_date}:00` : reminder_date) : null,
         notes
     };
 
@@ -1283,7 +1278,7 @@ async function saveApplication(e) {
         const method = id ? 'PUT' : 'POST';
         const url = id ? `${API_BASE}/applications/${id}` : `${API_BASE}/applications`;
 
-        const res = await fetch(url, {
+        const res = await authFetch(url, {
             method,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -1360,7 +1355,7 @@ async function openApplicationDetailModal(appId) {
     let app = cachedApplications.find(a => a.id === appId);
     if (!app) {
         try {
-            const res = await fetch(`${API_BASE}/applications/${appId}`);
+            const res = await authFetch(`${API_BASE}/applications/${appId}`);
             if (res.ok) {
                 app = await res.json();
             }
@@ -1630,7 +1625,7 @@ async function saveInlineNotes() {
     }
 
     try {
-        const res = await fetch(`${API_BASE}/applications/${currentDetailAppId}/notes`, {
+        const res = await authFetch(`${API_BASE}/applications/${currentDetailAppId}/notes`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ notes: newNotes })
@@ -1670,7 +1665,7 @@ function openQuickNotesEditor(appId) {
 
 async function quickChangeStatus(appId, newStatus, note = '') {
     try {
-        const res = await fetch(`${API_BASE}/applications/${appId}/status`, {
+        const res = await authFetch(`${API_BASE}/applications/${appId}/status`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1692,7 +1687,7 @@ async function quickChangeStatus(appId, newStatus, note = '') {
 
 async function toggleReminder(appId) {
     try {
-        const res = await fetch(`${API_BASE}/applications/${appId}/toggle-reminder`, {
+        const res = await authFetch(`${API_BASE}/applications/${appId}/toggle-reminder`, {
             method: 'PATCH'
         });
         if (res.ok) {
@@ -1704,13 +1699,14 @@ async function toggleReminder(appId) {
     }
 }
 
-async function deleteApplication(appId, companyName) {
-    if (!confirm(`Are you sure you want to remove your application to "${companyName}"? This action cannot be undone.`)) {
+async function deleteApplication(appId, companyName = '') {
+    const label = companyName || (cachedApplications.find(a => a.id === appId)?.company_name) || 'this application';
+    if (!confirm(`Are you sure you want to remove your application to "${label}"? This action cannot be undone.`)) {
         return;
     }
 
     try {
-        const res = await fetch(`${API_BASE}/applications/${appId}`, { method: 'DELETE' });
+        const res = await authFetch(`${API_BASE}/applications/${appId}`, { method: 'DELETE' });
         if (res.ok) {
             await fetchApplications();
             await fetchApplicationStats();
@@ -1728,7 +1724,7 @@ async function openTimelineModal(appId) {
     if (!modalEl) return;
 
     try {
-        const res = await fetch(`${API_BASE}/applications/${appId}`);
+        const res = await authFetch(`${API_BASE}/applications/${appId}`);
         if (!res.ok) throw new Error('Application not found');
         const app = await res.json();
 
@@ -1803,11 +1799,11 @@ function openPrepModal(nextInt = null) {
             };
         } else {
             nextInt = {
-                company_name: 'Google',
-                job_title: 'Senior Systems Software Engineer',
-                interview_type: 'Technical System Design Round (Google Meet)',
-                interview_date: new Date(Date.now() + 2 * 86400000).toISOString(),
-                notes: 'Personal Preparation Strategy:\n1. Review distributed consensus (Paxos / Raft) and high-throughput caching (Redis).\n2. Prepare STAR-format answers on scaling microservices to 100k QPS.\n3. Draft questions on Google team roadmap and latency SLOs.'
+                company_name: 'Interview Preparation',
+                job_title: 'General Technical Role',
+                interview_type: 'No Upcoming Interviews Scheduled',
+                interview_date: null,
+                notes: 'No upcoming interviews are currently scheduled in your tracker.\n\nGeneral Prep Checklist:\n1. Review core data structures, algorithms, and system design fundamentals.\n2. Prepare STAR-format behavioral stories highlighting measurable impact.\n3. Add an interview date to any tracked application to see targeted prep notes here.'
             };
         }
     }
@@ -1844,7 +1840,7 @@ async function openPrepModalFromCard(appId) {
     let app = cachedApplications.find(a => a.id === appId);
     if (!app) {
         try {
-            const res = await fetch(`${API_BASE}/applications/${appId}`);
+            const res = await authFetch(`${API_BASE}/applications/${appId}`);
             if (res.ok) app = await res.json();
         } catch (_) {}
     }
@@ -1863,6 +1859,9 @@ async function openPrepModalFromCard(appId) {
 
 window.openPrepModal = openPrepModal;
 window.openPrepModalFromCard = openPrepModalFromCard;
+window.fetchApplications = fetchApplications;
+window.fetchApplicationStats = fetchApplicationStats;
+window.loadApplicationsList = () => Promise.all([fetchApplications(), fetchApplicationStats()]);
 
 function setupGlobalDirectActionTriggers() {
     document.addEventListener('click', (e) => {
@@ -1907,9 +1906,13 @@ function setupGlobalDirectActionTriggers() {
 async function seedDemoScenario(showAlert = true) {
     const email = getActiveCandidateEmail();
     try {
-        const res = await fetch(`${API_BASE}/applications/seed-demo?user_email=${encodeURIComponent(email)}`, {
+        const res = await authFetch(`${API_BASE}/applications/seed-demo?user_email=${encodeURIComponent(email)}`, {
             method: 'POST'
         });
+        if (res.status === 403) {
+            if (showAlert) alert('Demo seeding is disabled in this environment.');
+            return;
+        }
         if (res.ok) {
             const data = await res.json();
             if (showAlert) {

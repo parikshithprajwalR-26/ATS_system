@@ -213,7 +213,7 @@ class TestRankTieOrderBehaviour:
 
 @pytest.mark.integration
 class TestScreenPersistenceAndComparativeBenchmark:
-    async def test_what_if_rescreen_persists_second_row_and_matches_hand_math_def_075(self, client, db_session, monkeypatch):
+    async def test_what_if_rescreen_persists_second_row_and_matches_hand_math_def_075(self, client, db_session, monkeypatch, recruiter_headers):
         # Hand-derived factor scores:
         #   resume_emb = [0.6, 0.8, 0...], job_emb = [1.0, 0.0, 0...] -> semantic = 60.0
         #   skills = 2/2 * 100 = 100.0, exp = 4.0/4.0 * 100 = 100.0
@@ -231,12 +231,12 @@ class TestScreenPersistenceAndComparativeBenchmark:
         db_session.add_all([r, j])
         await db_session.flush()
 
-        resp1 = await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id})
+        resp1 = await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id}, headers=recruiter_headers)
         resp2 = await client.post("/api/v1/screen", data={
             "resume_id": r.id,
             "job_id": j.id,
             "weight_config": json.dumps({"scoring_path": "five_factor", "weights": {"semantic": 0.10, "skill": 0.60, "experience": 0.10, "projects": 0.10, "education": 0.10}}),
-        })
+        }, headers=recruiter_headers)
         assert resp1.status_code == 200 and resp1.json()["overall_score"] == 80.4
         assert resp2.status_code == 200 and resp2.json()["overall_score"] == 90.4
 
@@ -244,7 +244,7 @@ class TestScreenPersistenceAndComparativeBenchmark:
         assert cnt == 2  # DEF-075 characterization
 
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-075: re-screening with custom weights persists a new evaluation row instead of read-only recompute")
-    async def test_spec_what_if_rescreen_does_not_persist_extra_row(self, client, db_session, monkeypatch):
+    async def test_spec_what_if_rescreen_does_not_persist_extra_row(self, client, db_session, monkeypatch, recruiter_headers):
         monkeypatch.setattr(svc, "generate_embedding", lambda _t: _unit_vec(0.6, 0.8))
         monkeypatch.setattr(svc, "generate_jd_weighted_embedding", lambda _jd, _sk: _unit_vec(1.0, 0.0))
 
@@ -253,19 +253,19 @@ class TestScreenPersistenceAndComparativeBenchmark:
         db_session.add_all([r, j])
         await db_session.flush()
 
-        await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id})
+        await client.post("/api/v1/screen", data={"resume_id": r.id, "job_id": j.id}, headers=recruiter_headers)
         await client.post("/api/v1/screen", data={
             "resume_id": r.id,
             "job_id": j.id,
             "weight_config": json.dumps({"scoring_path": "five_factor", "weights": {"semantic": 0.2, "skill": 0.5, "experience": 0.1, "projects": 0.1, "education": 0.1}}),
-        })
+        }, headers=recruiter_headers)
         cnt = (await db_session.execute(select(func.count(ScreeningEvaluation.id)).where(ScreeningEvaluation.resume_id == r.id))).scalar_one()
         assert cnt == 1
 
-    async def test_benchmark_comparative_structure_determinism_and_tie_bias_def_074(self, client, monkeypatch):
+    async def test_benchmark_comparative_structure_determinism_and_tie_bias_def_074(self, client, monkeypatch, recruiter_headers):
         monkeypatch.setattr(svc, "generate_embedding", lambda _t: _unit_vec(1.0, 0.0))
-        r1 = await client.get("/api/v1/benchmark/comparative")
-        r2 = await client.get("/api/v1/benchmark/comparative")
+        r1 = await client.get("/api/v1/benchmark/comparative", headers=recruiter_headers)
+        r2 = await client.get("/api/v1/benchmark/comparative", headers=recruiter_headers)
         assert r1.status_code == 200 and r2.status_code == 200
         b1, b2 = r1.json(), r2.json()
 

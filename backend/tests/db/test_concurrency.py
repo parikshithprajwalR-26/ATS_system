@@ -86,11 +86,11 @@ class TestConcurrency:
                     "candidate_email": "racedisp@test.local",
                     "reason_category": "other",
                     "explanation": "Concurrent dispute race check.",
-                    "token": tok,
                 }
+                hdrs = {"Authorization": f"Bearer {tok}"}
                 resps = await asyncio.gather(
-                    ac1.post("/api/v1/disputes", data=payload),
-                    ac2.post("/api/v1/disputes", data=payload),
+                    ac1.post("/api/v1/disputes", data=payload, headers=hdrs),
+                    ac2.post("/api/v1/disputes", data=payload, headers=hdrs),
                 )
             async with AsyncSession(isolated_engine, expire_on_commit=False) as vs:
                 cnt = (await vs.execute(select(func.count(ScreeningDispute.id)))).scalar_one()
@@ -130,11 +130,11 @@ class TestConcurrency:
                     "candidate_email": "racespec@test.local",
                     "reason_category": "other",
                     "explanation": "Concurrent dispute spec check.",
-                    "token": tok,
                 }
+                hdrs = {"Authorization": f"Bearer {tok}"}
                 await asyncio.gather(
-                    ac1.post("/api/v1/disputes", data=payload),
-                    ac2.post("/api/v1/disputes", data=payload),
+                    ac1.post("/api/v1/disputes", data=payload, headers=hdrs),
+                    ac2.post("/api/v1/disputes", data=payload, headers=hdrs),
                 )
             async with AsyncSession(isolated_engine, expire_on_commit=False) as vs:
                 cnt = (await vs.execute(select(func.count(ScreeningDispute.id)))).scalar_one()

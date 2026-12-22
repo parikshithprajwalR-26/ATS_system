@@ -240,11 +240,108 @@
                 </div>
             </div>
         </div>
+
+        <!-- Part B: Configurable Screening Weights Panel -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="glass-card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-scale-balanced me-2 text-primary-blue"></i>Re-Screen with Custom Weights</h5>
+                        <span id="weight-total-badge" class="badge bg-success">Total: 100%</span>
+                    </div>
+                    <p class="text-secondary small mb-3">Adjust the five scoring factors below. Weights must sum to exactly 100%. Click <strong>Re-Screen</strong> to recalculate the score with your configuration.</p>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4 col-lg" id="wslider-semantic-col">
+                            <label class="form-label fw-semibold small">Semantic Similarity <span id="wlabel-semantic" class="text-primary-blue fw-bold">35%</span></label>
+                            <input type="range" class="form-range weight-slider" id="wslider-semantic" min="0" max="100" step="1" value="35" data-factor="semantic">
+                        </div>
+                        <div class="col-md-4 col-lg">
+                            <label class="form-label fw-semibold small">Skill Coverage <span id="wlabel-skill" class="text-success fw-bold">30%</span></label>
+                            <input type="range" class="form-range weight-slider" id="wslider-skill" min="0" max="100" step="1" value="30" data-factor="skill">
+                        </div>
+                        <div class="col-md-4 col-lg">
+                            <label class="form-label fw-semibold small">Experience Fit <span id="wlabel-experience" class="text-warning fw-bold">15%</span></label>
+                            <input type="range" class="form-range weight-slider" id="wslider-experience" min="0" max="100" step="1" value="15" data-factor="experience">
+                        </div>
+                        <div class="col-md-4 col-lg">
+                            <label class="form-label fw-semibold small">Project Relevance <span id="wlabel-projects" class="text-info fw-bold">10%</span></label>
+                            <input type="range" class="form-range weight-slider" id="wslider-projects" min="0" max="100" step="1" value="10" data-factor="projects">
+                        </div>
+                        <div class="col-md-4 col-lg">
+                            <label class="form-label fw-semibold small">Education Match <span id="wlabel-education" class="text-secondary fw-bold">10%</span></label>
+                            <input type="range" class="form-range weight-slider" id="wslider-education" min="0" max="100" step="1" value="10" data-factor="education">
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap align-items-center">
+                        <button id="rescreen-weights-btn" class="btn-primary-gradient" disabled>
+                            <i class="fa-solid fa-rotate me-1"></i> Re-Screen with These Weights
+                        </button>
+                        <button id="reset-weights-btn" class="btn btn-sm btn-outline-secondary rounded-pill">
+                            <i class="fa-solid fa-undo me-1"></i> Reset Defaults
+                        </button>
+                        <span id="rescreen-status" class="small text-secondary ms-2"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Part A: Integrity Assessment Panel -->
+        <div class="row mb-4" id="integrity-panel" style="display:none!important;">
+            <div class="col-12">
+                <div class="glass-card p-4">
+                    <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-shield-halved me-2 text-warning"></i>Resume Integrity Assessment</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="text-center p-3 rounded border">
+                                <div class="fw-bold fs-4 text-success" id="integrity-auth-score">—</div>
+                                <small class="text-muted">Authenticity Score</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 rounded border">
+                                <div class="fw-bold fs-4 text-danger" id="integrity-risk-score">—</div>
+                                <small class="text-muted">Integrity Risk Score</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 rounded border">
+                                <div class="fw-bold fs-4" id="integrity-flag-count">—</div>
+                                <small class="text-muted">Flags Detected</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="integrity-flags-list" class="mt-3"></div>
+                    <p class="text-muted small mt-2 mb-0"><i class="fa-solid fa-circle-info me-1"></i>Integrity flags are heuristic signals, not proof of fraud. Human review is required before acting on these findings.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Part D: Candidate Dispute / Contestability Panel -->
+        <div class="row mb-4" id="dispute-panel" style="display:none!important;">
+            <div class="col-12">
+                <div class="glass-card p-4 border-warning">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-flag me-2 text-warning"></i>Contest This Screening Result</h5>
+                        <span id="dispute-status-badge" class="badge bg-secondary d-none">No dispute filed</span>
+                    </div>
+                    <p class="text-secondary small mb-3">If you believe this screening result is inaccurate (e.g. a skill was missed, experience was miscalculated, or the resume was parsed incorrectly), you may formally contest it. A recruiter will review your dispute.</p>
+                    <button id="open-dispute-modal-btn" class="btn btn-outline-warning fw-semibold">
+                        <i class="fa-solid fa-gavel me-1"></i> File a Dispute
+                    </button>
+                    <div id="existing-dispute-info" class="mt-3 d-none">
+                        <div class="alert alert-info mb-0">
+                            <strong>Dispute Status:</strong> <span id="existing-dispute-status"></span><br>
+                            <strong>Reason:</strong> <span id="existing-dispute-reason"></span><br>
+                            <span id="existing-dispute-response-row" class="d-none"><strong>Reviewer Response:</strong> <span id="existing-dispute-response"></span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- Email Generator Modal -->
-    <div class="modal fade" id="emailModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade" id="emailModal" tabindex="-1" aria-hidden="true">        <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content glass-card p-0 border-0">
                 <div class="modal-header border-bottom px-4 py-3">
                     <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-wand-magic-sparkles me-2 text-primary-blue"></i>AI Candidate Email Generator</h5>
@@ -277,7 +374,45 @@
     </div>
 
     <!-- Right Sidebar Drawer (Matching User's Provided Design) -->
-    <div class="offcanvas offcanvas-end right-menu-drawer" tabindex="-1" id="rightSidebarMenu" aria-labelledby="rightSidebarMenuLabel">
+    <!-- Part D: Dispute Modal -->
+    <div class="modal fade" id="disputeModal" tabindex="-1" aria-labelledby="disputeModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card p-0 border-0">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <h5 class="modal-title fw-bold text-dark" id="disputeModalLabel"><i class="fa-solid fa-gavel me-2 text-warning"></i>Contest Screening Result</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <p class="text-secondary small mb-3">Provide your contact email (must match the resume on file), select a reason, and explain the inaccuracy.</p>
+                    <div class="mb-3">
+                        <label for="dispute-email-input" class="form-label fw-semibold small">Your Email Address <span class="text-danger">*</span></label>
+                        <input type="email" id="dispute-email-input" class="form-control" placeholder="Your email used during resume upload">
+                    </div>
+                    <div class="mb-3">
+                        <label for="dispute-reason-select" class="form-label fw-semibold small">Reason for Dispute <span class="text-danger">*</span></label>
+                        <select id="dispute-reason-select" class="form-select">
+                            <option value="">— Select a reason —</option>
+                            <option value="omitted_skill">Skill was present in resume but not matched</option>
+                            <option value="incorrect_experience">Experience years were calculated incorrectly</option>
+                            <option value="parsing_error">Resume text was misread or garbled</option>
+                            <option value="inaccurate_evidence">Cited evidence does not match my actual resume text</option>
+                            <option value="other">Other (explain below)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="dispute-explanation-input" class="form-label fw-semibold small">Explanation <span class="text-danger">*</span> <span class="text-muted">(10–2000 characters)</span></label>
+                        <textarea id="dispute-explanation-input" class="form-control" rows="4" placeholder="Describe the specific inaccuracy and what the correct information should be..."></textarea>
+                        <small class="text-muted"><span id="dispute-char-count">0</span>/2000</small>
+                    </div>
+                    <div id="dispute-modal-status" class="d-none"></div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn-outline-woco btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" id="submit-dispute-btn" class="btn-primary-gradient btn-sm"><i class="fa-solid fa-paper-plane me-1"></i> Submit Dispute</button>
+                </div>
+            </div>
+        </div>
+    </div>    <div class="offcanvas offcanvas-end right-menu-drawer" tabindex="-1" id="rightSidebarMenu" aria-labelledby="rightSidebarMenuLabel">
         <div class="offcanvas-header pb-2 pt-4 px-4 d-flex justify-content-between align-items-center">
             <h4 class="offcanvas-title fw-bold text-dark m-0" id="rightSidebarMenuLabel">Menu</h4>
             <div class="d-flex align-items-center gap-2">

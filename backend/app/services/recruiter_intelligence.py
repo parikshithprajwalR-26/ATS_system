@@ -76,7 +76,7 @@ class RecruiterIntelligenceService:
         email_type: str = "shortlist"
     ) -> Dict[str, str]:
         c_email = candidate_email or "candidate@example.com"
-        if email_type.lower() == "shortlist" or overall_score >= 65:
+        if email_type.strip().lower() == "shortlist":
             subject = f"Interview Invitation: {job_title} Role - Automated Resume Screening"
             body = (
                 f"Dear {candidate_name},\n\n"

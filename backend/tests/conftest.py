@@ -1,6 +1,7 @@
 import asyncio
 import importlib
 import os
+import secrets
 import sys
 import types
 
@@ -9,6 +10,9 @@ if not os.environ.get("POSTGRES_PASSWORD"):
     raise RuntimeError(
         "POSTGRES_PASSWORD environment variable must be set before running tests."
     )
+
+# Runtime-generated test signing secret (DEF-036: no hardcoded fallback in app or tests)
+os.environ.setdefault("AUTH_SECRET_KEY", secrets.token_hex(32))
 
 # 2. Force test database BEFORE any app module loads settings or builds engine
 os.environ["POSTGRES_DB"] = "ats_test"
@@ -141,7 +145,17 @@ assert test_engine.url.database == TEST_DB_NAME, (
 
 async def _init_test_schema():
     async with test_engine.begin() as conn:
+        current_db = (await conn.execute(text("SELECT current_database()"))).scalar_one()
+        assert current_db == TEST_DB_NAME, (
+            f"Refusing to migrate non-test database: {current_db!r}"
+        )
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            text(
+                "ALTER TABLE screening_evaluations "
+                "ADD COLUMN IF NOT EXISTS eval_type VARCHAR(50) NOT NULL DEFAULT 'recruiter_screening'"
+            )
+        )
 
 
 async def _cleanup_test_tables():
@@ -316,6 +330,40 @@ async def db_session(prepare_test_database):
         ) as session:
             yield session
         await trans.rollback()
+
+
+@pytest_asyncio.fixture
+async def recruiter_headers(db_session):
+    """Create a synthetic recruiter user in ats_test and return Authorization: Bearer headers."""
+    from sqlalchemy import select
+    from app.models.db_models import User
+
+    auth_mod = importlib.import_module("app.services.auth_service")
+    email = "__fixture_recruiter__@test.local"
+    u = (await db_session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if not u:
+        u = User(name="Fixture Recruiter", email=email, password_hash=auth_mod.hash_password("FixPass!1"), role="recruiter")
+        db_session.add(u)
+        await db_session.flush()
+    tok = auth_mod.generate_auth_token(u.id, u.email, "recruiter")
+    return {"Authorization": f"Bearer {tok}"}
+
+
+@pytest_asyncio.fixture
+async def candidate_headers(db_session):
+    """Create a synthetic candidate user in ats_test and return Authorization: Bearer headers."""
+    from sqlalchemy import select
+    from app.models.db_models import User
+
+    auth_mod = importlib.import_module("app.services.auth_service")
+    email = "__fixture_candidate__@test.local"
+    u = (await db_session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if not u:
+        u = User(name="Fixture Candidate", email=email, password_hash=auth_mod.hash_password("FixPass!1"), role="candidate")
+        db_session.add(u)
+        await db_session.flush()
+    tok = auth_mod.generate_auth_token(u.id, u.email, "candidate")
+    return {"Authorization": f"Bearer {tok}"}
 
 
 @pytest_asyncio.fixture

@@ -28,7 +28,7 @@ services:
     container_name: ats_qdrant_vector
     restart: always
     ports:
-      - "6335:6333"
+      - "127.0.0.1:6335:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
@@ -50,6 +50,7 @@ services:
       - QDRANT_HOST=qdrant
       - QDRANT_PORT=6333
       - MODELS_DIR=/app/models
+      - AUTH_SECRET_KEY=${AUTH_SECRET_KEY:?AUTH_SECRET_KEY must be set}
     ports:
       - "8000:8000"
     volumes:

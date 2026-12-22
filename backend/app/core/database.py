@@ -28,6 +28,7 @@ async def ensure_screening_integrity_columns():
             "ALTER TABLE screening_evaluations ADD COLUMN IF NOT EXISTS integrity_assessment JSON DEFAULT '{}'::json",
             "ALTER TABLE screening_evaluations ADD COLUMN IF NOT EXISTS integrity_assessed_at TIMESTAMP",
             "ALTER TABLE screening_evaluations ADD COLUMN IF NOT EXISTS integrity_detector_version VARCHAR(64)",
+            "ALTER TABLE screening_evaluations ADD COLUMN IF NOT EXISTS eval_type VARCHAR(50) NOT NULL DEFAULT 'recruiter_screening'",
         ):
             await conn.execute(text(statement))
 

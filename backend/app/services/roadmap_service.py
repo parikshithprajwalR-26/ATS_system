@@ -406,9 +406,11 @@ class RoadmapService:
         # Common aliases
         if s in ["k8s", "k8", "kube"]:
             return "kubernetes"
-        if s in ["postgres", "pgsql"]:
+        if s in ["apache kafka"]:
+            return "kafka"
+        if s in ["postgres", "pgsql", "psql"]:
             return "postgresql"
-        if s in ["golang"]:
+        if s in ["go", "golang"]:
             return "golang"
         if s in ["py", "python3"]:
             return "python"

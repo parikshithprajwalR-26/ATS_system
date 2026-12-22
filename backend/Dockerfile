@@ -19,7 +19,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy requirements and install full ML stack (PyTorch CPU, sentence-transformers, transformers, ONNX)
 COPY requirements.txt .
 RUN pip install --upgrade pip && \
-    pip install --no-cache-dir torch --extra-index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
 
 # Install explicit spaCy en_core_web_sm model wheel

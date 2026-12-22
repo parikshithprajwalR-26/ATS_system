@@ -62,6 +62,27 @@ function setAuthUser(user) {
 }
 
 /**
+ * Fetch wrapper that attaches Authorization: Bearer <token> (DEF-039, DEF-042).
+ * Redirects to login.html on 401 outside the login page.
+ */
+async function authFetch(url, options = {}) {
+    const user = getAuthUser();
+    const headers = new Headers(options.headers || {});
+    if (user && user.token && user.token.startsWith('ats_') && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${user.token}`);
+    }
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) {
+        const page = (window.location.pathname || '').split('/').pop().toLowerCase();
+        if (page !== 'login.html') {
+            logoutUser();
+        }
+    }
+    return res;
+}
+window.authFetch = authFetch;
+
+/**
  * Logs out the current user, clears tokens, and redirects to login.html
  */
 function logoutUser() {
@@ -81,52 +102,27 @@ async function apiLogin(email, password) {
         throw new Error('Please enter both email and password.');
     }
 
-    try {
-        const res = await fetch(`${API_AUTH_BASE}/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: cleanEmail, password: cleanPass })
-        });
+    let res;
+    res = await fetch(`${API_AUTH_BASE}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password: cleanPass })
+    });
 
-        if (res.ok) {
-            const data = await res.json();
-            const sessionUser = {
-                id: data.user.id,
-                name: data.user.name,
-                email: data.user.email,
-                role: data.user.role,
-                token: data.token
-            };
-            setAuthUser(sessionUser);
-            return sessionUser;
-        } else {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || 'Invalid email or password.');
-        }
-    } catch (fetchErr) {
-        // Fallback demo authentication if backend is offline or starting up
-        if (cleanEmail === 'recruiter@ats.ai' && cleanPass === 'recruiter123') {
-            const demoRecruiter = {
-                id: 1,
-                name: 'Sarah Jenkins',
-                email: 'recruiter@ats.ai',
-                role: 'recruiter',
-                token: 'demo_recruiter_token_ats'
-            };
-            setAuthUser(demoRecruiter);
-            return demoRecruiter;
-        } else if (cleanEmail === 'candidate@ats.ai' && cleanPass === 'candidate123') {
-            const demoCandidate = {
-                id: 2,
-                name: 'Alex Mercer',
-                email: 'candidate@ats.ai',
-                role: 'candidate',
-                token: 'demo_candidate_token_ats'
-            };
-            setAuthUser(demoCandidate);
-            return demoCandidate;
-        }
-        throw fetchErr;
+    if (res.ok) {
+        const data = await res.json();
+        const sessionUser = {
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            role: data.user.role,
+            token: data.token
+        };
+        setAuthUser(sessionUser);
+        return sessionUser;
+    } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Invalid email or password.');
     }
 }
 
@@ -137,7 +133,7 @@ async function apiSignUp(name, email, password, role) {
     const cleanName = (name || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
     const cleanPass = (password || '').trim();
-    const cleanRole = (role || 'recruiter').toLowerCase();
+    const cleanRole = (role || 'candidate').toLowerCase();
 
     if (!cleanName || !cleanEmail || !cleanPass) {
         throw new Error('Please fill in all required fields.');
@@ -146,47 +142,31 @@ async function apiSignUp(name, email, password, role) {
         throw new Error('Password must be at least 6 characters long.');
     }
 
-    try {
-        const res = await fetch(`${API_AUTH_BASE}/signup`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name: cleanName,
-                email: cleanEmail,
-                password: cleanPass,
-                role: cleanRole
-            })
-        });
-
-        if (res.ok) {
-            const data = await res.json();
-            const sessionUser = {
-                id: data.user.id,
-                name: data.user.name,
-                email: data.user.email,
-                role: data.user.role,
-                token: data.token
-            };
-            setAuthUser(sessionUser);
-            return sessionUser;
-        } else {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || 'Failed to create account.');
-        }
-    } catch (fetchErr) {
-        // If network error, allow local account creation
-        if (fetchErr.message && fetchErr.message.includes('already exists')) {
-            throw fetchErr;
-        }
-        const localUser = {
-            id: Date.now(),
+    const res = await fetch(`${API_AUTH_BASE}/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
             name: cleanName,
             email: cleanEmail,
-            role: cleanRole,
-            token: 'local_auth_token_' + Date.now()
+            password: cleanPass,
+            role: cleanRole
+        })
+    });
+
+    if (res.ok) {
+        const data = await res.json();
+        const sessionUser = {
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            role: data.user.role,
+            token: data.token
         };
-        setAuthUser(localUser);
-        return localUser;
+        setAuthUser(sessionUser);
+        return sessionUser;
+    } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Failed to create account.');
     }
 }
 

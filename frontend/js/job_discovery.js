@@ -1,5 +1,4 @@
 /**
-/**
  * Live Company & Job Website Discovery Controller
  * Allows candidates to discover real-time live job openings from Google, Amazon, Stripe, GitLab, and Remote Tech.
  * Provides 1-click ATS Resume Matching and 1-click Application Tracking integration.
@@ -359,7 +358,7 @@
                                         <i class="fa-solid fa-briefcase me-1"></i> Track Job
                                     </button>
                                 </div>
-                                <a href="${job.apply_url || '#'}" target="_blank" rel="noopener noreferrer"
+                                <a href="${/^https?:\/\//i.test(job.apply_url || '') ? escapeHtml(job.apply_url) : '#'}" target="_blank" rel="noopener noreferrer"
                                     class="btn btn-outline-secondary btn-sm rounded-pill w-100 py-1 d-flex align-items-center justify-content-center gap-1"
                                     style="font-size: 0.78rem;">
                                     <span>Apply on ${escapeHtml(job.company)} Official Portal</span>
@@ -472,7 +471,7 @@ Staff Software Engineer - Cloud Platforms (4 years)
         };
 
         try {
-            const res = await fetch('/api/v1/applications', {
+            const res = await authFetch('/api/v1/applications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)

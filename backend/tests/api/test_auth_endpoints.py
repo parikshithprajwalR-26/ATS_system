@@ -62,7 +62,7 @@ class TestAuthSignupValidationAndRole:
         resp = await client.post("/api/v1/auth/signup", json=bad_payload)
         assert resp.status_code == 422
 
-    async def test_signup_role_from_body_characterization_def_040(self, client, db_session):
+    async def test_signup_role_from_body_ignored_def_040(self, client, db_session):
         resp = await client.post("/api/v1/auth/signup", json={
             "name": "Eve Role",
             "email": "everole@test.local",
@@ -71,10 +71,10 @@ class TestAuthSignupValidationAndRole:
         })
         assert resp.status_code == 200
         stored = (await db_session.execute(select(User).where(User.email == "everole@test.local"))).scalar_one()
-        assert stored.role == "recruiter"
+        assert stored.role == "candidate"
         _assert_no_password_hash_in_body(resp.json(), stored.password_hash)
 
-    async def test_signup_omitted_role_defaults_to_recruiter_db_row(self, client, db_session):
+    async def test_signup_omitted_role_defaults_to_candidate_db_row(self, client, db_session):
         resp = await client.post("/api/v1/auth/signup", json={
             "name": "Omit Role",
             "email": "omitrole@test.local",
@@ -82,10 +82,9 @@ class TestAuthSignupValidationAndRole:
         })
         assert resp.status_code == 200
         stored_omit = (await db_session.execute(select(User).where(User.email == "omitrole@test.local"))).scalar_one()
-        assert stored_omit.role == "recruiter"
+        assert stored_omit.role == "candidate"
         _assert_no_password_hash_in_body(resp.json(), stored_omit.password_hash)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-040: omitted role defaults to recruiter instead of candidate, and recruiter is self-assignable")
     async def test_spec_signup_default_role_must_be_candidate_and_not_recruiter(self, client, db_session):
         resp_default = await client.post("/api/v1/auth/signup", json={
             "name": "Default Cand Spec",
@@ -142,16 +141,18 @@ class TestAuthLoginMeProfileAndSwitchRole:
 
         assert (await client.get("/api/v1/auth/me")).status_code == 401
         bad_sig = tok[:-1] + ("0" if tok[-1] != "0" else "1")
-        assert (await client.get("/api/v1/auth/me", params={"token": bad_sig})).status_code == 401
+        assert (await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {bad_sig}"})).status_code == 401
+        # Query-param token is no longer accepted (DEF-042)
+        assert (await client.get("/api/v1/auth/me", params={"token": tok})).status_code == 401
 
-        me = await client.get("/api/v1/auth/me", params={"token": tok})
+        me = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"})
         assert me.status_code == 200
         assert me.json()["user"]["email"] == "grace@test.local"
         _assert_no_password_hash_in_body(me.json(), pw_hash)
 
         # Fast-forward past 7-day expiry without sleeping
         monkeypatch.setattr(auth_mod.time, "time", lambda: fixed_now + 604801)
-        assert (await client.get("/api/v1/auth/me", params={"token": tok})).status_code == 401
+        assert (await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"})).status_code == 401
 
     async def test_own_profile_and_switch_role_hide_password_hash(self, client, db_session):
         pw_hash = auth_mod.hash_password("ValidPass!9")
@@ -159,21 +160,21 @@ class TestAuthLoginMeProfileAndSwitchRole:
         db_session.add(u)
         await db_session.flush()
         tok = auth_mod.generate_auth_token(u.id, u.email, "candidate")
+        hdr = {"Authorization": f"Bearer {tok}"}
 
-        upd = await client.put("/api/v1/auth/profile", params={"token": tok}, json={"headline": "Updated Engineer", "experience_years": 5.5})
+        upd = await client.put("/api/v1/auth/profile", headers=hdr, json={"headline": "Updated Engineer", "experience_years": 5.5})
         assert upd.status_code == 200
         assert upd.json()["profile"]["headline"] == "Updated Engineer"
         _assert_no_password_hash_in_body(upd.json(), pw_hash)
 
-        got = await client.get("/api/v1/auth/profile", params={"token": tok})
+        got = await client.get("/api/v1/auth/profile", headers=hdr)
         assert got.status_code == 200
         _assert_no_password_hash_in_body(got.json(), pw_hash)
 
-        sw = await client.post("/api/v1/auth/switch-role", params={"email": "heidi@test.local", "target_role": "recruiter"})
-        assert sw.status_code == 200
+        sw = await client.post("/api/v1/auth/switch-role", params={"email": "heidi@test.local", "target_role": "recruiter"}, headers=hdr)
+        assert sw.status_code == 403
         _assert_no_password_hash_in_body(sw.json(), pw_hash)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEF-041: profile without email/token silently defaults to candidate@ats.ai instead of 401")
     async def test_spec_profile_without_token_or_email_must_not_default(self, client, db_session):
         default_user = User(name="Default Cand", email="candidate@ats.ai", password_hash=auth_mod.hash_password("Pw1!"), role="candidate")
         db_session.add(default_user)

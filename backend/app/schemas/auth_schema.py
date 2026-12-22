@@ -7,7 +7,7 @@ class UserSignUp(BaseModel):
     name: str
     email: str
     password: str
-    role: Optional[str] = "recruiter"
+    role: Optional[str] = "candidate"
 
     @field_validator("email")
     def validate_email_format(cls, v: str) -> str:

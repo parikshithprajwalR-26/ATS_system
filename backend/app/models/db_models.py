@@ -10,7 +10,7 @@ class User(Base):
     name = Column(String(255), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(50), default="recruiter")  # "recruiter" or "candidate"
+    role = Column(String(50), default="candidate")  # "candidate" or "recruiter"
     headline = Column(String(255), nullable=True)
     company = Column(String(255), nullable=True)
     phone = Column(String(50), nullable=True)
@@ -75,6 +75,7 @@ class ScreeningEvaluation(Base):
     matched_skills = Column(JSON, default=list)
     missing_skills = Column(JSON, default=list)
     is_duplicate = Column(Integer, default=0)
+    eval_type = Column(String(50), default="recruiter_screening", server_default="recruiter_screening", nullable=False)
     explanation = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
@@ -115,4 +116,73 @@ class JobApplication(Base):
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
     user = relationship("User", backref="applications")
+
+
+# ---------------------------------------------------------------------------
+# Part C — Durable Append-Only Audit Log
+# ---------------------------------------------------------------------------
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_type = Column(String(100), nullable=False, index=True)
+    # Who triggered the event (may be None for anonymous/system actions)
+    actor_id = Column(Integer, nullable=True, index=True)
+    actor_email = Column(String(255), nullable=True)
+    actor_role = Column(String(50), nullable=True)
+    # What entity was affected
+    entity_type = Column(String(100), nullable=True)  # e.g. "screening_evaluation"
+    entity_id = Column(Integer, nullable=True, index=True)
+    # Machine-readable event payload; never store raw resume text or passwords
+    summary = Column(JSON, default=dict)
+    outcome = Column(String(50), nullable=True, default="success")  # "success" | "failed"
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Part D — Candidate Contestability / Dispute Workflow
+# ---------------------------------------------------------------------------
+DISPUTE_REASON_CATEGORIES = [
+    "omitted_skill",
+    "incorrect_experience",
+    "parsing_error",
+    "inaccurate_evidence",
+    "other",
+]
+
+DISPUTE_STATUS_TRANSITIONS = {
+    "submitted": {"under_review"},
+    "under_review": {"resolved", "rejected"},
+    "resolved": set(),
+    "rejected": set(),
+}
+
+
+class ScreeningDispute(Base):
+    __tablename__ = "screening_disputes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    evaluation_id = Column(
+        Integer,
+        ForeignKey("screening_evaluations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    candidate_email = Column(String(255), nullable=False, index=True)
+    reason_category = Column(String(100), nullable=False)
+    explanation = Column(Text, nullable=False)
+    # status lifecycle: submitted → under_review → resolved | rejected
+    status = Column(String(50), nullable=False, default="submitted", index=True)
+    reviewer_response = Column(Text, nullable=True)
+    reviewer_id = Column(Integer, nullable=True)
+    reviewer_email = Column(String(255), nullable=True)
+    submitted_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.datetime.utcnow,
+        onupdate=datetime.datetime.utcnow,
+    )
+
+    evaluation = relationship("ScreeningEvaluation", backref="disputes")
 

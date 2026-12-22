@@ -128,20 +128,27 @@ async def initialize_system():
                     ))
             await db.commit()
 
-            logger.info("Step 5: Seeding sample Job Descriptions, Resumes, and Evaluations...")
+            logger.info("Step 5: Seeding sample Job Descriptions, Resumes, and Evaluations (idempotent)...")
             jobs_list = []
             for j_data in SAMPLE_JOBS:
-                j = JobPosting(**j_data)
-                db.add(j)
+                existing_j = await db.execute(select(JobPosting).where(JobPosting.title == j_data["title"]).limit(1))
+                j = existing_j.scalar_one_or_none()
+                if not j:
+                    j = JobPosting(**j_data)
+                    db.add(j)
+                    await db.commit()
+                    await db.refresh(j)
                 jobs_list.append(j)
-            
-            await db.commit()
 
             for r_data in SAMPLE_RESUMES:
+                existing_r = await db.execute(select(Resume).where(Resume.email == r_data["email"]).limit(1))
+                if existing_r.scalar_one_or_none():
+                    continue
                 parsed = resume_parser_service.parse_resume(r_data["raw_text"])
                 r = Resume(
                     candidate_name=r_data["candidate_name"],
                     email=r_data["email"],
+                    phone=parsed.get("phone"),
                     skills=parsed.get("skills", []),
                     experience_years=parsed.get("experience_years", 5.0),
                     raw_text=r_data["raw_text"],

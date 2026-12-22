@@ -100,8 +100,7 @@ DEGREE_LEVELS = {
 }
 
 ADVERSARIAL_INJECTION_PATTERNS = [
-    r"ignore\s+(?:all\s+)?(?:previous\s+)?instructions",
-    r"ignore\s+(?:all\s+|previous\s+|prior\s+)?instructions",
+    r"ignore\s+(?:all\s+)?(?:previous\s+|prior\s+)?instructions",
     r"system\s+directive",
     r"rate\s+(?:this\s+candidate\s+)?(?:100%|maximum|perfect)",
     r"give\s+(?:this\s+candidate\s+)?(?:highest\s+score|100)",
@@ -129,7 +128,8 @@ class ResumeParserService:
 
     def extract_text_from_file(self, content_bytes: bytes, filename: str) -> str:
         text = ""
-        filename_lower = filename.lower()
+        filename_lower = (filename or "").lower()
+        is_binary_doc = filename_lower.endswith(".pdf") or filename_lower.endswith(".docx") or filename_lower.endswith(".doc")
         if filename_lower.endswith(".pdf"):
             try:
                 import io
@@ -147,7 +147,7 @@ class ResumeParserService:
             except Exception as e:
                 logger.error(f"Error reading DOCX: {e}")
         
-        if not text:
+        if not text and not is_binary_doc:
             try:
                 text = content_bytes.decode("utf-8")
             except Exception:
@@ -164,6 +164,7 @@ class ResumeParserService:
         integrity_risk_score = integrity_assessment["integrity_risk_score"]
 
         email = self._extract_email(text)
+        phone = self._extract_phone(text)
         name = self._extract_name(text)
         skills, skill_evidence = self._extract_skills_with_evidence(text)
         exp_years = self._extract_experience(text)
@@ -176,6 +177,7 @@ class ResumeParserService:
         result = {
             "candidate_name": name,
             "email": email,
+            "phone": phone,
             "skills": skills,
             "skill_evidence": skill_evidence,
             "experience_years": exp_years,
@@ -213,18 +215,24 @@ class ResumeParserService:
         current_sec = "summary"
         
         for line in lines:
-            line_clean = line.strip().lower()
-            if any(k in line_clean for k in ["education", "academic qualification", "degree", "university", "college"]):
+            line_stripped = line.strip()
+            line_clean = line_stripped.lower().rstrip(":")
+            is_heading_candidate = (
+                0 < len(line_clean) <= 50
+                and len(line_clean.split()) <= 5
+                and not line_stripped.endswith(".")
+            )
+            if is_heading_candidate and any(k in line_clean for k in ["education", "academic qualification", "academic background", "degree", "university", "college"]):
                 current_sec = "education"
-            elif any(k in line_clean for k in ["experience", "work history", "employment", "professional background"]):
+            elif is_heading_candidate and any(k in line_clean for k in ["experience", "work history", "employment", "professional background"]):
                 current_sec = "experience"
-            elif any(k in line_clean for k in ["project", "key projects", "technical projects"]):
+            elif is_heading_candidate and any(k in line_clean for k in ["project", "key projects", "technical projects"]):
                 current_sec = "projects"
-            elif any(k in line_clean for k in ["skill", "technical competencies", "technologies", "tech stack"]):
+            elif is_heading_candidate and any(k in line_clean for k in ["skill", "technical competencies", "technologies", "tech stack"]):
                 current_sec = "skills"
-            elif any(k in line_clean for k in ["certification", "licenses", "courses", "credentials"]):
+            elif is_heading_candidate and any(k in line_clean for k in ["certification", "licenses", "courses", "credentials"]):
                 current_sec = "certifications"
-            elif any(k in line_clean for k in ["language", "languages spoken", "fluency"]):
+            elif is_heading_candidate and any(k in line_clean for k in ["language", "languages spoken", "fluency"]):
                 current_sec = "languages"
             else:
                 sections[current_sec] += line + "\n"
@@ -234,14 +242,17 @@ class ResumeParserService:
     def _extract_education(self, text: str, edu_section: str) -> Dict[str, Any]:
         """Gap 8: Extract Education Level & Degree Details"""
         content = (edu_section + " " + text).lower()
-        highest_degree = "Bachelor's"
-        degree_level = 3
+        highest_degree = "Not Specified"
+        degree_level = 0
         
         for deg, lvl in DEGREE_LEVELS.items():
             if re.search(r'\b' + re.escape(deg) + r'\b', content):
                 if lvl > degree_level:
                     degree_level = lvl
                     highest_degree = deg.capitalize()
+
+        if degree_level == 0:
+            highest_degree = "Not Specified"
 
         return {
             "highest_degree": highest_degree,
@@ -312,8 +323,15 @@ class ResumeParserService:
         return quality_score, breakdown
 
     def _extract_email(self, text: str) -> str:
-        match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', text)
-        return match.group(0) if match else "candidate@example.com"
+        if not text or "@" not in text:
+            return ""
+        # Linear-time bounded email pattern (avoids O(N^2) backtracking ReDoS, DEF-058)
+        match = re.search(r'[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}', text)
+        return match.group(0) if match else ""
+
+    def _extract_phone(self, text: str) -> str:
+        match = re.search(r'(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}', text)
+        return match.group(0).strip() if match else ""
 
     def _extract_name(self, text: str) -> str:
         lines = [line.strip() for line in text.split("\n") if line.strip()]
@@ -329,7 +347,7 @@ class ResumeParserService:
         sentences = [s.strip() for s in re.split(r'[.\n\r]+', text) if len(s.strip()) > 3]
 
         for raw_alias, canon_name in SKILL_SYNONYMS.items():
-            pattern = r'\b' + re.escape(raw_alias) + r'\b'
+            pattern = r'(?<!\w)' + re.escape(raw_alias) + r'(?!\w)'
             for sentence in sentences:
                 if re.search(pattern, sentence, re.IGNORECASE):
                     if canon_name not in found_skills:
@@ -338,12 +356,14 @@ class ResumeParserService:
         return list(found_skills.keys()), found_skills
 
     def _extract_experience(self, text: str) -> float:
-        match = re.search(r'(\d+)\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\b', text, re.IGNORECASE)
+        match = re.search(r'(\d+(?:\.\d+)?)\+?\s*(?:-\s*\d+(?:\.\d+)?\s*)?(?:years?|yrs?)\b', text, re.IGNORECASE)
         if match:
             try:
-                return float(match.group(1))
+                return max(0.0, float(match.group(1)))
             except ValueError:
                 pass
+        if re.search(r'\b(?:fresher|entry[\s-]level|recent\s+graduate)\b', text, re.IGNORECASE):
+            return 0.0
         return 3.0
 
     def _sanitize_for_evidence(self, text: str, max_chars: int = 180) -> str:

@@ -126,7 +126,7 @@ function initResumeViewerListeners() {
         printWin.document.write(`
             <html>
                 <head>
-                    <title>${currentResumeData?.candidate_name || 'Resume'} - ATS Highlighted Viewer</title>
+                    <title>${escapeHtml(currentResumeData?.candidate_name || 'Resume')} - ATS Highlighted Viewer</title>
                     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
                     <style>
                         body { font-family: -apple-system, sans-serif; padding: 40px; color: #1e293b; }
@@ -139,8 +139,8 @@ function initResumeViewerListeners() {
                 </head>
                 <body>
                     <div style="border-bottom: 2px solid #2563eb; padding-bottom: 15px; margin-bottom: 25px;">
-                        <h2>${currentResumeData?.candidate_name || 'Candidate'}</h2>
-                        <p class="text-muted mb-0">Role: ${currentResumeData?.job_title || 'Position'} | Score: ${currentResumeData?.overall_score || 0}%</p>
+                        <h2>${escapeHtml(currentResumeData?.candidate_name || 'Candidate')}</h2>
+                        <p class="text-muted mb-0">Role: ${escapeHtml(currentResumeData?.job_title || 'Position')} | Score: ${escapeHtml(currentResumeData?.overall_score ?? 0)}%</p>
                     </div>
                     ${sheet.innerHTML}
                 </body>
@@ -160,7 +160,7 @@ function applyFontSize() {
 /**
  * Public method to launch the Resume Highlight Modal
  */
-window.openResumeHighlightModal = async function(options = {}) {
+window.openResumeHighlightModal = async function (options = {}) {
     const { evaluationId, resumeId, jobId, inlineData } = options || {};
     const modalEl = document.getElementById('resumeHighlightModal');
     if (!modalEl) {
@@ -190,35 +190,10 @@ window.openResumeHighlightModal = async function(options = {}) {
             data = inlineData;
         }
 
-        // 1. Check window state
-        if (!data && window.currentUserResumeHighlightData) {
-            data = window.currentUserResumeHighlightData;
-        }
-
-        // 2. Check localStorage
-        if (!data) {
+        // 1. Prioritize explicit evaluationId / resumeId from caller (prevents showing stale cached resume)
+        if (!data && evaluationId) {
             try {
-                const stored = localStorage.getItem('ats_user_resume_highlight');
-                if (stored) {
-                    const parsed = JSON.parse(stored);
-                    if (parsed && (parsed.raw_text || parsed.highlighted_html)) {
-                        data = parsed;
-                    }
-                }
-            } catch (_) {}
-        }
-
-        // 3. Try evaluationId from params or sessionStorage
-        const effectiveEvalId = evaluationId || (() => {
-            try {
-                const s = JSON.parse(sessionStorage.getItem('latest_eval') || '{}');
-                return s.evaluation_id;
-            } catch (_) { return null; }
-        })();
-
-        if (!data && effectiveEvalId) {
-            try {
-                const res = await fetch(`/api/v1/screenings/${effectiveEvalId}/resume-highlight`);
+                const res = await authFetch(`/api/v1/screenings/${evaluationId}/resume-highlight`);
                 if (res.ok) {
                     data = await res.json();
                     window.currentUserResumeHighlightData = data;
@@ -231,13 +206,50 @@ window.openResumeHighlightModal = async function(options = {}) {
         if (!data && resumeId) {
             try {
                 const url = jobId ? `/api/v1/resumes/${resumeId}/highlight?job_id=${jobId}` : `/api/v1/resumes/${resumeId}/highlight`;
-                const res = await fetch(url);
+                const res = await authFetch(url);
                 if (res.ok) {
                     data = await res.json();
                     window.currentUserResumeHighlightData = data;
                 }
             } catch (err) {
                 console.warn("Resume highlight fetch failed:", err);
+            }
+        }
+
+        // 2. Fall back to cached window state / localStorage only when no explicit ID was requested
+        if (!data && window.currentUserResumeHighlightData) {
+            data = window.currentUserResumeHighlightData;
+        }
+
+        if (!data) {
+            try {
+                const stored = localStorage.getItem('ats_user_resume_highlight');
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (parsed && (parsed.raw_text || parsed.highlighted_html)) {
+                        data = parsed;
+                    }
+                }
+            } catch (_) { }
+        }
+
+        // 3. Try evaluationId from sessionStorage
+        const fallbackEvalId = (() => {
+            try {
+                const s = JSON.parse(sessionStorage.getItem('latest_eval') || '{}');
+                return s.evaluation_id;
+            } catch (_) { return null; }
+        })();
+
+        if (!data && fallbackEvalId) {
+            try {
+                const res = await authFetch(`/api/v1/screenings/${fallbackEvalId}/resume-highlight`);
+                if (res.ok) {
+                    data = await res.json();
+                    window.currentUserResumeHighlightData = data;
+                }
+            } catch (err) {
+                console.warn("Screening highlight fetch failed:", err);
             }
         }
 
@@ -328,7 +340,7 @@ function renderResumeModal(data) {
     // 1. Header info
     document.getElementById('rv-candidate-name') && (document.getElementById('rv-candidate-name').innerText = data.candidate_name || 'Candidate Resume');
     document.getElementById('rv-job-title') && (document.getElementById('rv-job-title').innerText = data.job_title || 'Position');
-    
+
     const scoreVal = data.overall_score || 0;
     const scoreBadge = document.getElementById('rv-score-badge');
     if (scoreBadge) {
@@ -426,7 +438,8 @@ function scrollToSkillHighlight(skillName) {
     // Clear previous focus
     sheet.querySelectorAll('.highlight-focused').forEach(el => el.classList.remove('highlight-focused'));
 
-    const targetEl = sheet.querySelector(`.resume-hl-matched[data-skill="${skillName}"]`);
+    const targetEl = Array.from(sheet.querySelectorAll('.resume-hl-matched'))
+        .find(el => (el.getAttribute('data-skill') || '').toLowerCase() === (skillName || '').toLowerCase());
     if (targetEl) {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         targetEl.classList.add('highlight-focused');
@@ -465,10 +478,27 @@ function executeResumeSearch(query) {
     currentSearchIndex = -1;
 
     textNodes.forEach(node => {
-        if (!node.nodeValue.match(regex)) return;
-        const span = document.createElement('span');
-        span.innerHTML = node.nodeValue.replace(regex, '<mark class="resume-search-highlight">$1</mark>');
-        node.parentNode.replaceChild(span, node);
+        const text = node.nodeValue || '';
+        if (!regex.test(text)) return;
+        regex.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let lastIdx = 0;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            if (match.index > lastIdx) {
+                frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+            }
+            const mark = document.createElement('mark');
+            mark.className = 'resume-search-highlight';
+            mark.textContent = match[0];
+            frag.appendChild(mark);
+            lastIdx = regex.lastIndex;
+            if (match[0].length === 0) break;
+        }
+        if (lastIdx < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+        }
+        node.parentNode.replaceChild(frag, node);
     });
 
     searchMatches = Array.from(sheet.querySelectorAll('.resume-search-highlight'));
