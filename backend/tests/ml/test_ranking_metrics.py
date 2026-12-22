@@ -156,3 +156,62 @@ class TestRankingMetricsHandDerived:
 
         with pytest.raises(ValueError):
             bootstrap_ci_95([])
+
+    def test_three_tied_items_exact_path_matches_hand_derived_average(self):
+        # 3 tied items: scores = [0.5, 0.5, 0.5], labels = [0, 1, 2], K = 2
+        # 3! = 6 <= max_exact_perms (720) -> exact enumeration over all 6 permutations.
+        # Gains: g(0) = 0, g(1) = 2^1 - 1 = 1, g(2) = 2^2 - 1 = 3
+        # Discounts: 1/log2(2) = 1.0, 1/log2(3) = 0.6309297535714575
+        # IDCG@2 = 3/1.0 + 1/log2(3) = 3.6309297535714575
+        # Exact DCG@2 across all 3! = 6 permutations:
+        #   (2, 1, 0): 3 + 1/log2(3)   = 3.6309297536 -> nDCG@2 = 1.0000000000 (best)
+        #   (2, 0, 1): 3 + 0           = 3.0000000000 -> nDCG@2 = 0.8262346571
+        #   (1, 2, 0): 1 + 3/log2(3)   = 2.8927892607 -> nDCG@2 = 0.7967075810
+        #   (1, 0, 2): 1 + 0           = 1.0000000000 -> nDCG@2 = 0.2754115524
+        #   (0, 2, 1): 0 + 3/log2(3)   = 1.8927892607 -> nDCG@2 = 0.5212960286
+        #   (0, 1, 2): 0 + 1/log2(3)   = 0.6309297536 -> nDCG@2 = 0.1737653429 (worst)
+        # Each label appears twice in slot 0 and twice in slot 1:
+        #   sum(DCG@2) = 2*(0+1+3)/log2(2) + 2*(0+1+3)/log2(3) = 8*(1 + 1/log2(3))
+        #   avg(DCG@2) = (8/6)*(1 + 1/log2(3)) = (4/3)*(1 + 1/log2(3)) = 2.1745730048
+        #   avg(nDCG@2) = avg(DCG@2) / IDCG@2 = 2.1745730048 / 3.6309297536
+        #               = 0.5989025270
+        idcg = 3.0 + 1.0 / math.log2(3)
+        expected_best = 1.0
+        expected_worst = (1.0 / math.log2(3)) / idcg
+        expected_avg = ((4.0 / 3.0) * (1.0 + 1.0 / math.log2(3))) / idcg
+
+        res = evaluate_with_ties([0.5, 0.5, 0.5], [0, 1, 2], 2, metric="ndcg")
+        assert res["best"] == pytest.approx(expected_best, abs=1e-12)
+        assert res["worst"] == pytest.approx(expected_worst, abs=1e-12)
+        assert res["average"] == pytest.approx(expected_avg, abs=1e-12)
+
+    def test_twelve_tied_items_fast_and_matches_hand_computed_average(self):
+        # 12 tied items: scores = [0.5] * 12, labels = [2, 2] + [0] * 10, K = 2
+        # 12! = 479,001,600 > max_exact_perms (720) -> deterministic Monte Carlo (500 samples, seed=42).
+        # Exact analytic expectation by linearity of expectation:
+        #   P(label_i == 2) = 2 / 12 = 1 / 6 for each slot i in {0, 1}
+        #   gain(2) = 2^2 - 1 = 3, gain(0) = 0
+        #   E[DCG@2] = (1/6) * 3 / log2(2) + (1/6) * 3 / log2(3) = (1/6) * (3 + 3/log2(3))
+        #   IDCG@2   = 3 / log2(2) + 3 / log2(3)                 = 3 + 3/log2(3)
+        #   E[nDCG@2] = 1 / 6 = 0.166666...
+        #   Best  [2, 2, 0, ...] -> nDCG@2 = 1.0
+        #   Worst [0, 0, ..., 2, 2] -> nDCG@2 = 0.0
+        # Sampling distribution across C(12, 2) = 66 placements of the two 2s:
+        #   a = 1 / (1 + 1/log2(3)) = 0.613147..., b = 1 - a = 0.386853...
+        #   1 way: 1.0; 10 ways: a; 10 ways: b; 45 ways: 0.0
+        #   E[X^2] = (1 + 10*a^2 + 10*b^2) / 66 = 0.094789
+        #   Var(X) = E[X^2] - (1/6)^2 = 0.067011
+        #   Per-sample SD = sqrt(0.067011) ~= 0.2589 (~0.26)
+        #   SE at 500 samples = SD / sqrt(500) ~= 0.0116 (~0.012)
+        # Tolerance used: 0.04 (>= 0.03, ~3.45 SE).
+        import time
+
+        t0 = time.perf_counter()
+        res = evaluate_with_ties([0.5] * 12, [2, 2] + [0] * 10, 2, metric="ndcg", seed=42)
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 1.0, f"Expected <1s for 12 tied items, took {elapsed:.3f}s"
+        assert res["best"] == pytest.approx(1.0, abs=1e-12)
+        assert res["worst"] == 0.0
+        tolerance = 0.04
+        assert tolerance >= 0.03
+        assert abs(res["average"] - (1.0 / 6.0)) < tolerance

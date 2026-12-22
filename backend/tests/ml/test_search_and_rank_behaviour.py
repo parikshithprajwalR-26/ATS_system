@@ -293,3 +293,22 @@ class TestScreenPersistenceAndComparativeBenchmark:
         assert tfidf_row["precision_at_2"] == 1.0
         assert tfidf_row["recall_at_2"] == 1.0
         assert tfidf_row["ndcg_at_3"] == 1.0
+
+
+@pytest.mark.unit
+def test_evaluate_with_ties_helper_precision_bounds_on_four_tied_items():
+    # Tests the evaluate_with_ties HELPER (test-support ranking_metrics.py), NOT the
+    # application benchmark run_comparative_matching_benchmark (whose sample_resumes
+    # is a local literal and cannot be reordered without modifying source).
+    # For 4 tied items with labels [1, 1, 0, 0] and K = 2:
+    #   Best ordering  [1, 1, 0, 0] -> P@2 = 2 / 2 = 1.0
+    #   Worst ordering [0, 0, 1, 1] -> P@2 = 0 / 2 = 0.0
+    import os
+    ml_dir = os.path.dirname(__file__)
+    if ml_dir not in sys.path:
+        sys.path.insert(0, ml_dir)
+    from ranking_metrics import evaluate_with_ties
+
+    tie_p2 = evaluate_with_ties([1.0, 1.0, 1.0, 1.0], [1, 1, 0, 0], 2, metric="precision")
+    assert tie_p2["best"] == 1.0 and tie_p2["worst"] == 0.0
+    assert tie_p2["best"] != tie_p2["worst"]
